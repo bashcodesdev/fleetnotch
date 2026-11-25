@@ -119,6 +119,15 @@ struct AssistenteView: View {
                     Text(t("Desligado por padrão. Ligado, fica só na memória deste Mac e some quando o app fecha; ignora senhas e o que os gerenciadores de senha marcam como sensível."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                Section {
+                    Picker(t("Onde"), selection: $e.c.aparencia.posicao) {
+                        Text(t("No topo, no notch")).tag("topo")
+                        Text(t("Botão no canto de baixo")).tag("canto")
+                    }.pickerStyle(.segmented)
+                } footer: {
+                    Text(t("O botão fica no canto de baixo, à direita da Dock, e abre a mesma gaveta pra cima: o topo fica livre pra outro app de notch. Arraste o botão pra onde quiser."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Section { OpcoesVisuais(v: $e.c.visual, basico: false) }
                 Section { OpcoesAtalho(ligado: $e.c.aparencia.atalho, v: $e.c.visual) }
             }.formStyle(.grouped).padding(.horizontal, -20)

@@ -121,6 +121,12 @@ O `install.sh` compila com `swiftc` (só as Command Line Tools, sem projeto do X
 O app é compilado no seu próprio Mac: não há download pra notarizar e o Gatekeeper não tem o que bloquear.
 Quer ver antes com dados de mentira? **Ajustes › Geral › Dados de demonstração**.
 
+**Já usa outro app de notch / Dynamic Island?** Rode `./install.sh --canto` (ou escolha **Ajustes › Aparência › Ilha › Onde ›
+Botão no canto de baixo**). A ilha vira um botão redondo flutuando no canto de baixo à direita, depois da Dock, e a mesma gaveta
+abre pra cima a partir dele; o topo da tela fica livre. O botão mostra os três anéis do seu Mac e o aro acende âmbar/vermelho quando
+algo pede atenção. Clique abre, mouse parado mostra a legenda, botão direito abre os Ajustes, e dá pra arrastar pra qualquer lugar
+(botão direito › *Pôr o botão de volta no canto* volta ao padrão). `./install.sh --topo` volta pro notch.
+
 **Fala português, English, español e français.** Segue o idioma do Mac, aparece em Ajustes do Sistema › Geral › Idioma e
 Região › Aplicativos pra escolher só pra ele, e Ajustes › Geral › Idioma troca na hora.
 

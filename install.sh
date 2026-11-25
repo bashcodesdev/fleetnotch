@@ -4,6 +4,16 @@
 # Rodar de novo = atualizar. Sem sudo. Desinstalar: README, seção "Uninstall" / "Desinstalar".
 set -e
 cd "$(dirname "$0")"
+# --canto: a ilha vira um botão flutuante no canto de baixo, à direita da Dock (o topo fica livre pra outro app de notch).
+# --topo: volta pro notch. Grava o padrão deste Mac e, se já existe config, troca nela também. Sem nada: não mexe.
+POSICAO=""
+for a in "$@"; do
+  case "$a" in
+    --canto) POSICAO=canto ;;
+    --topo) POSICAO=topo ;;
+    *) echo "uso / usage: ./install.sh [--canto | --topo]"; exit 2 ;;
+  esac
+done
 # sem as Command Line Tools o swiftc (e o /usr/bin/python3) é só um atalho que falha: avisa antes de mexer em qualquer coisa
 if ! xcode-select -p >/dev/null 2>&1; then
   echo "FleetNotch is built on your Mac and needs Apple's Command Line Tools (free, no Xcode). Install them with:"
@@ -19,6 +29,18 @@ ROT=app.fleetnotch
 PL="$HOME/Library/LaunchAgents/$ROT.plist"
 
 launchctl bootout "gui/$(id -u)/$ROT" 2>/dev/null || true
+if [ -n "$POSICAO" ]; then
+  defaults write "$ROT" posicaoPadrao "$POSICAO"
+  CFG="$HOME/Library/Application Support/FleetNotch/config.json"
+  if [ -f "$CFG" ]; then /usr/bin/python3 -c '
+import json, os, sys
+p, pos = sys.argv[1], sys.argv[2]
+d = json.load(open(p))
+d.setdefault("aparencia", {})["posicao"] = pos
+open(p + ".tmp", "w").write(json.dumps(d, ensure_ascii=False, indent=2))
+os.replace(p + ".tmp", p)
+' "$CFG" "$POSICAO"; fi
+fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc -O -swift-version 5 -parse-as-library FleetNotch.swift Ajustes.swift Assistente.swift Visual.swift -o "$APP/Contents/MacOS/FleetNotch"

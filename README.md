@@ -122,6 +122,12 @@ git clone https://github.com/bisnishub/fleetnotch && cd fleetnotch && ./install.
 The app is built on your own Mac, so there is no download to notarize and Gatekeeper has nothing to block.
 Try it with fake data first: **Settings › General › Demo data**.
 
+**Already have another notch / Dynamic Island app?** Run `./install.sh --canto` (or pick **Settings › Appearance › Island › Where ›
+Button in the bottom corner**). The island becomes a floating round button in the bottom-right corner, right of the Dock, and the
+same drawer opens upward from it; the top of the screen stays free. The button shows your Mac's three rings and its rim turns
+amber/red when something needs you. Click to open, hover for the legend, right-click for Settings, drag it anywhere (right-click ›
+*Put the button back in the corner* resets it). `./install.sh --topo` goes back to the notch.
+
 **Speaks English, Português, Español and Français.** It follows your Mac's language, shows up in System Settings › General ›
 Language & Region › Applications for a per-app choice, and Settings › General › Language switches it live.
 

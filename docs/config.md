@@ -32,7 +32,7 @@ edit it by hand. **No secrets here**: keys and passwords live in the Keychain (s
   "modulos": {"macs": true, "servidores": true, "email": true, "ia": true, "agentes": true, "sincronizacao": true, "orca": true,
               "pergunta": true, "acoes": true, "copiados": false,
               "ordem": ["topo", "macs", "servidores", "email", "orca", "sincronizacao", "pergunta", "copiados"]},
-  "aparencia": {"ilha": true, "todasTelas": false, "corAtencao": "#FF9F0A", "corCritico": "#FF453A", "atalho": false,
+  "aparencia": {"ilha": true, "todasTelas": false, "posicao": "topo", "corAtencao": "#FF9F0A", "corCritico": "#FF453A", "atalho": false,
                 "limites": {"cpu": [60, 85], "gpu": [60, 85], "ram": [80, 92], "temp": [85, 95], "disco": [10, 5], "ia": [80, 95]}},
   "demo": false,
   "visual": {"modo": "full", "destaque": "#64D2FF", "densidade": "padrao", "metricas": ["cpu", "gpu", "ram"], "numeros": "compactos",
@@ -61,6 +61,7 @@ edit it by hand. **No secrets here**: keys and passwords live in the Keychain (s
 | `visual.notch` | closed notch: `completo` (all signals), `alertas` (only what needs you) or `vazio` (no signals) |
 | `visual.estilo` | the ring style: per ring `cor`, optional gradient end `cor2`, `espessura` (×), `trilho` (track opacity), `brilho` (glow 0–1), `redonda`; `contas`: `neutro`, `marca` (each AI's brand color) or `destaque` |
 | `visual.atalhoTecla` | `ctrl-opt-space`, `opt-space`, `shift-cmd-space`, `ctrl-opt-f`, `opt-cmd-n`; `atalhoAcao`: `pergunta` or `gaveta` |
+| `aparencia.posicao` | `topo` (the island in the notch, top center) or `canto` (a floating button in the bottom-right corner, right of the Dock, that opens the same drawer upward). Missing key: this Mac's default, set by `./install.sh --canto` / `--topo` |
 | `visual.copiados` | clipboard history (module `modulos.copiados`, off by default): `limite` items, `expira` seconds, `excluidos` bundle ids |
 | `precos` | USD per million tokens by model-id prefix (longest wins); empty = the built-in table in `modelos.py` |
 

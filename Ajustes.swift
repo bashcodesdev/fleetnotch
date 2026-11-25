@@ -69,6 +69,10 @@ struct CPreco: Codable, Equatable, Identifiable {
 }
 struct CAparencia: Codable, Equatable {
     var ilha = true, todasTelas = false, corAtencao = "#FF9F0A", corCritico = "#FF453A", atalho = false
+    /// Onde a ilha mora: "topo" (o notch, no topo-centro) ou "canto" (um botão flutuante no canto de baixo, à direita da
+    /// Dock, que abre a mesma gaveta pra cima). "canto" deixa o topo livre pra outro app de notch/Dynamic Island.
+    /// Sem a chave na config, vale o padrão deste Mac: `./install.sh --canto` grava "canto" (defaults posicaoPadrao).
+    var posicao = UserDefaults.standard.string(forKey: "posicaoPadrao") ?? "topo"
     var limites: [String: [Int]] = ["cpu": [60, 85], "gpu": [60, 85], "ram": [80, 92], "temp": [85, 95], "disco": [10, 5], "ia": [80, 95]]
 }
 struct Config: Codable, Equatable {
@@ -354,12 +358,25 @@ struct AbaAparencia: View {
                 Text(t("No automático, Mac com notch mostra só o ícone: o que não cabe à direita do notch o macOS esconde. Os Ajustes também abrem com o botão direito no notch."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section(t("Ilha")) {
-                Toggle(t("Mostrar a ilha no topo da tela"), isOn: $store.c.aparencia.ilha)
+            Section {
+                Toggle(t("Mostrar a ilha"), isOn: $store.c.aparencia.ilha)
+                Picker(t("Onde"), selection: $store.c.aparencia.posicao) {
+                    Text(t("No topo, no notch")).tag("topo")
+                    Text(t("Botão no canto de baixo")).tag("canto")
+                }.pickerStyle(.segmented)
                 Picker(t("Telas"), selection: $store.c.aparencia.todasTelas) {
                     Text(t("Só a principal")).tag(false)
                     Text(t("Todas as telas")).tag(true)
                 }.pickerStyle(.segmented)
+                if store.c.aparencia.posicao == "canto" {
+                    Button(t("Pôr o botão de volta no canto")) {
+                        UserDefaults.standard.removeObject(forKey: "botaoCanto")
+                        NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+                    }
+                }
+            } header: { Text(t("Ilha")) } footer: {
+                Text(t("O botão fica no canto de baixo, à direita da Dock, e abre a mesma gaveta pra cima: o topo fica livre pra outro app de notch. Arraste o botão pra onde quiser."))
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section(t("Cores de alerta")) {
                 ColorPicker(t("Atenção"), selection: Binding(get: { Color(hex: store.c.aparencia.corAtencao) }, set: { store.c.aparencia.corAtencao = $0.hex }),

@@ -561,11 +561,17 @@ extension View {
 struct Gaveta: Shape {
     let notch: CGSize, topo: CGFloat  // topo = onde fica a base do notch nesta janela
     var corpo: CGSize
+    var ancora: Ancora? = nil  // modo botão: um corpo só, de cantos contínuos, preso no canto da janela do lado do botão
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
         get { .init(corpo.width, corpo.height) }
         set { corpo = CGSize(width: newValue.first, height: newValue.second) }
     }
     func path(in r: CGRect) -> Path {
+        if let a = ancora {
+            guard corpo.height > 0.5, corpo.width > 0.5 else { return Path() }
+            let c = a.corpo(corpo, em: r.size).offsetBy(dx: r.minX, dy: r.minY)
+            return Path(roundedRect: c, cornerRadius: min(26, c.width / 2, c.height / 2.4), style: .continuous)
+        }
         // o pescoço só ganha fundura junto com o corpo: com a gaveta fechada (h = 0) a forma é vazia, então os cantos
         // arredondados do notch ficam à mostra (antes o pescoço fechado deixava os cantos quadrados)
         let cx = r.midX, yd = topo, y0 = yd - min(10, max(0, corpo.height) * 0.8), pesc = notch.width / 2 - 6
@@ -595,7 +601,21 @@ struct Gaveta: Shape {
     }
 }
 
+/// Modo botão (Ajustes › Aparência › Ilha › Onde): de que lado do botão flutuante a gaveta abre. No canto de baixo à
+/// direita (o padrão), ela sobe alinhada pela direita do botão; arrastado pro alto ou pra esquerda, ela vira junto.
+struct Ancora: Equatable {
+    var direita = true, acima = true
+    static let margem: CGFloat = 32  // entre o corpo e a borda da janela: cabe a sombra
+    var alinhamento: Alignment { acima ? (direita ? .bottomTrailing : .bottomLeading) : (direita ? .topTrailing : .topLeading) }
+    /// O corpo da gaveta (tamanho `t`) numa janela `j`, em coordenadas com origem no canto de cima (as do SwiftUI).
+    func corpo(_ t: CGSize, em j: CGSize) -> CGRect {
+        CGRect(x: direita ? j.width - Ancora.margem - t.width : Ancora.margem, y: acima ? j.height - Ancora.margem - t.height : Ancora.margem,
+               width: t.width, height: t.height)
+    }
+}
+
 final class EstadoIlha: ObservableObject {
+    @Published var ancora: Ancora?   // nil = a ilha no notch (topo); com valor = o botão flutuante e a gaveta presa a ele
     @Published var aberta = false
     @Published var montada = false   // a gaveta só existe na árvore enquanto aberta ou fechando: fechada, dado novo não custa render
     @Published var pagina: String?   // página aberta: "mac:<nome>", "hermes" ou "sinc"; nil = a frota
@@ -650,20 +670,33 @@ struct IlhaView: View {
         let reduzir = Paleta.reduzir
         // fechada (ou nascendo): corpo de altura zero, escondido atrás do notch. Aberta: o tamanho MEDIDO da página.
         let aberto = (e.aberta || reduzir) && e.tamanho != .zero
-        let forma = Gaveta(notch: notch, topo: Medida.encaixe, corpo: aberto ? e.tamanho : CGSize(width: notch.width - 12, height: 0))
+        let a = e.ancora
+        let fechada = a == nil ? CGSize(width: notch.width - 12, height: 0) : CGSize(width: notch.width, height: 0)
+        let forma = Gaveta(notch: notch, topo: Medida.encaixe, corpo: aberto ? e.tamanho : fechada, ancora: a)
+        // o levante de luz fica atrás do mostrador: logo abaixo do topo do corpo (no notch, logo abaixo do notch)
+        let luz = a.map { a -> UnitPoint in
+            let c = a.corpo(e.tamanho, em: janela)
+            return UnitPoint(x: c.midX / janela.width, y: (c.minY + 160) / janela.height)
+        } ?? UnitPoint(x: 0.5, y: (Medida.encaixe + 160) / janela.height)
         ZStack(alignment: .top) {
             forma.fill(Color.black).shadow(color: .black.opacity(0.5), radius: 20, x: 0, y: 12)
             // profundidade sem vidro: um levante de luz atrás do mostrador e o aro aceso em cima, apagando pra baixo
             // (no tamanho da janela, pra forma recortar no mesmo espaço de coordenadas da gaveta)
             RadialGradient(colors: [Color(white: Paleta.contraste ? 0 : 0.075), .clear],
-                           center: UnitPoint(x: 0.5, y: (Medida.encaixe + 160) / janela.height), startRadius: 0, endRadius: 190)
+                           center: luz, startRadius: 0, endRadius: 190)
                 .frame(width: janela.width, height: janela.height).clipShape(forma)
             forma.stroke(LinearGradient(colors: [.white.opacity(Paleta.contraste ? 0.4 : 0.16), .white.opacity(Paleta.contraste ? 0.25 : 0.04)],
                                         startPoint: .top, endPoint: .bottom), lineWidth: 1).clipShape(forma)
             if e.montada {
-                conteudo.padding(.top, Medida.encaixe)
-                    .frame(width: janela.width, height: janela.height, alignment: .top)
-                    .clipShape(forma)
+                if let a = a {  // modo botão: a página presa no canto do corpo, do lado do botão
+                    conteudo.padding(a.direita ? .trailing : .leading, Ancora.margem).padding(a.acima ? .bottom : .top, Ancora.margem)
+                        .frame(width: janela.width, height: janela.height, alignment: a.alinhamento)
+                        .clipShape(forma)
+                } else {
+                    conteudo.padding(.top, Medida.encaixe)
+                        .frame(width: janela.width, height: janela.height, alignment: .top)
+                        .clipShape(forma)
+                }
             }
         }
         .opacity(reduzir && !e.aberta ? 0 : 1)  // Reduzir movimento: sem morph, só cross-fade
@@ -945,8 +978,10 @@ struct Mostrador: View {
                         s.alerta.map { Paleta.estado($0.nivel) } ?? Paleta.secundario)
             }
             if h == "email", let x = e.email {
-                return ((x.contas.count == 1 ? t("{0} não lidos em {1} conta", x.naoLidos, x.contas.count) : t("{0} não lidos em {1} contas", x.naoLidos, x.contas.count))
-                        + (x.chegou.map { "  ·  " + t("chegou e-mail há {0} em {1}", $0.ha, $0.conta) } ?? "") + "  ·  " + t("clique pra ver os últimos"), Paleta.secundario)
+                // em partes: numa expressão só, o swiftc das Command Line Tools 6.1 desiste ("unable to type-check")
+                let lidos: String = x.contas.count == 1 ? t("{0} não lidos em {1} conta", x.naoLidos, x.contas.count) : t("{0} não lidos em {1} contas", x.naoLidos, x.contas.count)
+                let chegou: String = x.chegou.map { "  ·  " + t("chegou e-mail há {0} em {1}", $0.ha, $0.conta) } ?? ""
+                return (lidos + chegou + "  ·  " + t("clique pra ver os últimos"), Paleta.secundario)
             }
             if h == "orca", let o = e.orca {
                 return (["Orca", t("{0} rodando", o.rodando ?? 0), t("{0} esperando você", o.esperando ?? 0), t("{0} pra revisar", o.revisar ?? 0),
@@ -959,9 +994,10 @@ struct Mostrador: View {
                     let orca = FileManager.default.fileExists(atPath: "/Applications/Orca.app") ? "  ·  " + t("clique pra entrar pelo Orca") : ""
                     return ("\(c.rotulo)  ·  \(c.ferramenta ?? "")  ·  " + t("sem login") + orca, Paleta.secundario)
                 }
-                return c.nivel < 0 ? ("\(c.rotulo)  ·  \(c.ferramenta ?? "")  ·  " + c.card.joined(separator: "  ·  "), Paleta.secundario)
-                    : ("\(c.rotulo)  ·  \(c.ferramenta ?? "")  ·  " + usoJanela(c) + "  ·  " + t("volta {0}", c.reset ?? "—") + "  ·  " + t("clique pra ver por modelo"),
-                       c.nivel >= 1 ? Paleta.estado(c.nivel) : Paleta.secundario)
+                let cab: String = "\(c.rotulo)  ·  \(c.ferramenta ?? "")  ·  "
+                if c.nivel < 0 { return (cab + c.card.joined(separator: "  ·  "), Paleta.secundario) }
+                let uso: String = usoJanela(c) + "  ·  " + t("volta {0}", c.reset ?? "—") + "  ·  " + t("clique pra ver por modelo")
+                return (cab + uso, c.nivel >= 1 ? Paleta.estado(c.nivel) : Paleta.secundario)
             }
             if h.hasPrefix("ap:"), let a = aps.first(where: { "ap:" + $0.id == h }) { return (a.detalhe, Paleta.secundario) }
             if h.hasPrefix("clip:"), let i = copiados.itens.first(where: { "clip:" + $0.id.uuidString == h }) { return (legendaCopiado(i), Paleta.secundario) }
@@ -2850,20 +2886,174 @@ final class NotchView: NSView {
     @objc private func menuSair() { NSApp.terminate(nil) }
 }
 
+/// O que fica sempre na tela e abre a gaveta: o notch (no topo) ou o botão flutuante (no canto).
+protocol Acionador: NSView {
+    var clique: () -> Void { get set }
+    var passou: (Bool) -> Void { get set }
+    func atualizar(_ e: Estado, cfg: Config)
+}
+extension NotchView: Acionador {}
+
+/// Modo botão (Ajustes › Aparência › Ilha › Onde): um botão redondo e preto, flutuando no canto de baixo à direita da
+/// Dock, pra quem já tem outro app morando no notch. Faz o papel do notch: clique abre a gaveta, mouse parado mostra a
+/// legenda, botão direito (ou Control-clique) abre o menu. Dentro, os três anéis do Mac (este, ou o primeiro que
+/// responde) no estilo escolhido; o aro de fora acende âmbar/vermelho quando alguma coisa pede atenção. Arrastar muda o
+/// botão de lugar, e o lugar fica guardado (UserDefaults "botaoCanto"). Core Animation puro, como o notch.
+final class BotaoView: NSView, Acionador {
+    var clique: () -> Void = {}
+    var passou: (Bool) -> Void = { _ in }
+    var comecou: () -> Void = {}   // começou a arrastar: a gaveta fecha
+    var soltou: () -> Void = {}    // soltou num lugar novo: a ilha guarda o lugar e reposiciona a gaveta
+    private let fundo = CAShapeLayer(), aro = CAShapeLayer(), alerta = CAShapeLayer()
+    private var aneis: [(trilho: CAShapeLayer, arco: CAShapeLayer)] = []
+    private var inicio: NSPoint?, origem: NSPoint?, arrastando = false
+
+    init(tamanho: CGSize) {
+        super.init(frame: NSRect(origin: .zero, size: tamanho))
+        wantsLayer = true
+        layer?.shadowColor = NSColor.black.cgColor
+        layer?.shadowOpacity = 0.35
+        layer?.shadowRadius = 4
+        layer?.shadowOffset = CGSize(width: 0, height: -1)
+        fundo.path = CGPath(ellipseIn: bounds.insetBy(dx: 4, dy: 4), transform: nil)
+        fundo.fillColor = NSColor.black.cgColor
+        fundo.strokeColor = NSColor.white.withAlphaComponent(0.16).cgColor
+        fundo.lineWidth = 1
+        layer?.addSublayer(fundo)
+        aro.path = CGPath(ellipseIn: bounds.insetBy(dx: 4.75, dy: 4.75), transform: nil)
+        aro.fillColor = nil
+        aro.lineWidth = 1.5
+        aro.isHidden = true
+        layer?.addSublayer(aro)
+        let c = CGPoint(x: bounds.midX, y: bounds.midY)
+        let raio = bounds.width / 2 - 4
+        for i in 0..<3 {  // três anéis concêntricos, de fora pra dentro, começando ao meio-dia no sentido horário
+            let r = raio - 6 - CGFloat(i) * 3.8
+            let caminho = CGMutablePath()
+            caminho.addArc(center: c, radius: r, startAngle: .pi / 2, endAngle: .pi / 2 - 2 * .pi, clockwise: true)
+            let trilho = CAShapeLayer(), arco = CAShapeLayer()
+            for l in [trilho, arco] { l.path = caminho; l.fillColor = nil; l.lineWidth = 2.8; layer?.addSublayer(l) }
+            arco.lineCap = .round
+            arco.strokeEnd = 0
+            aneis.append((trilho, arco))
+        }
+        alerta.path = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: 9, height: 9), transform: nil)
+        alerta.frame = CGRect(x: bounds.maxX - 14, y: bounds.maxY - 14, width: 9, height: 9)
+        alerta.strokeColor = NSColor.black.cgColor
+        alerta.lineWidth = 1.5
+        alerta.isHidden = true
+        layer?.addSublayer(alerta)
+        toolTip = nil
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel("FleetNotch")
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func atualizar(_ e: Estado, cfg: Config) {
+        let maq = e.maquinas.first { $0.local == true && $0.medidas != nil } ?? e.maquinas.first { $0.medidas != nil }
+        let v = cfg.visual, chaves = v.metricas + ["cpu", "gpu", "ram"]
+        // pior nível de tudo que o notch mostraria: Mac, servidor, agente, conta de IA (o mesmo que a legenda lista)
+        var pior = atencao(e).map(\.nivel).max() ?? 0
+        if cfg.modulos.servidores, (e.servidores ?? []).contains(where: { !$0.online }) { pior = 2 }
+        if cfg.modulos.ia { pior = max(pior, (e.contas ?? []).map(\.nivel).max() ?? 0) }
+        let soAlertas = v.notch == "alertas", vazio = v.notch == "vazio"
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(Paleta.reduzir ? 0 : 0.4)
+        for (i, a) in aneis.enumerated() {
+            let estilo = v.estilo.aneis.indices.contains(i) ? v.estilo.aneis[i] : CAnel()
+            let k = chaves[i], valor = maq?.medidas?.valor(k) ?? 0
+            let nivel = (maq?.niveis?.valor(k) ?? 0)
+            let cor = nivel >= 1 ? NSColor(Paleta.estado(nivel)) : NSColor(Color(hex: estilo.cor))
+            a.trilho.strokeColor = cor.withAlphaComponent(max(0.12, estilo.trilho)).cgColor
+            a.arco.strokeColor = cor.cgColor
+            a.arco.strokeEnd = CGFloat(min(max(valor, 0), 100)) / 100
+            for l in [a.trilho, a.arco] { l.isHidden = vazio || soAlertas || maq == nil }
+        }
+        let corPior = pior >= 2 ? Paleta.nsVermelho : Paleta.nsAmbar
+        aro.isHidden = vazio || pior < 1
+        aro.strokeColor = corPior.cgColor
+        alerta.isHidden = vazio || pior < 1
+        alerta.fillColor = corPior.cgColor
+        CATransaction.commit()
+        setAccessibilityValue(pior >= 2 ? t("crítico") : pior == 1 ? t("atenção") : t("em ordem"))
+    }
+
+    override func hitTest(_ p: NSPoint) -> NSView? { frame.contains(p) ? self : nil }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+    override func mouseEntered(with event: NSEvent) { realce(true); passou(true) }
+    override func mouseExited(with event: NSEvent) { realce(false); passou(false) }
+    private func realce(_ v: Bool) {
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(Paleta.reduzir ? 0 : 0.15)
+        fundo.strokeColor = NSColor.white.withAlphaComponent(v ? 0.32 : 0.16).cgColor
+        CATransaction.commit()
+    }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
+        inicio = NSEvent.mouseLocation
+        origem = window?.frame.origin
+        arrastando = false
+    }
+    override func mouseDragged(with event: NSEvent) {
+        guard let i = inicio, let o = origem, let j = window else { return }
+        let p = NSEvent.mouseLocation, dx = p.x - i.x, dy = p.y - i.y
+        if !arrastando {
+            guard hypot(dx, dy) > 4 else { return }  // tremidinha do clique não vira arrasto
+            arrastando = true
+            passou(false)
+            comecou()
+        }
+        j.setFrameOrigin(NSPoint(x: (o.x + dx).rounded(), y: (o.y + dy).rounded()))
+    }
+    override func mouseUp(with event: NSEvent) {
+        defer { inicio = nil; origem = nil; arrastando = false }
+        guard inicio != nil else { return }
+        if arrastando { soltou() } else { passou(false); clique() }
+    }
+    override func rightMouseDown(with event: NSEvent) {
+        passou(false)
+        let m = NSMenu()
+        for (titulo, acao) in [(t("Ajustes…"), #selector(menuAjustes)), (t("Assistente de configuração…"), #selector(menuAssistente))] {
+            m.addItem(withTitle: titulo, action: acao, keyEquivalent: "").target = self
+        }
+        m.addItem(withTitle: t("Pôr o botão de volta no canto"), action: #selector(menuCanto), keyEquivalent: "").target = self
+        m.addItem(.separator())
+        m.addItem(withTitle: t("Sair"), action: #selector(menuSair), keyEquivalent: "").target = self
+        NSMenu.popUpContextMenu(m, with: event, for: self)
+    }
+    @objc private func menuAjustes() { abrirAjustesGlobal() }
+    @objc private func menuAssistente() {
+        DistributedNotificationCenter.default().postNotificationName(.init(ID + ".assistente"), object: nil, userInfo: nil, deliverImmediately: true)
+    }
+    @objc private func menuCanto() {
+        UserDefaults.standard.removeObject(forKey: "botaoCanto")
+        NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+    }
+    @objc private func menuSair() { NSApp.terminate(nil) }
+}
+
 /// A legenda do notch fechado: o mouse parou em cima dele e cada indicador ganha nome e estado, na mesma ordem e com o
 /// mesmo desenho (ponto = Mac, quadradinho = servidor, seta = sincronização, ponto ciano = Orca, olhos = agentes, anel = conta
 /// de IA). Âmbar e vermelho dizem o que está errado. Na 1ª vez que o app abre, ela aparece sozinha com uma dica.
 struct LegendaNotch: View {
     var visual = Paleta.v  // o gosto como entrada: quem cria a view com a config nova muda a entrada, e ela redesenha
     let e: Estado, cfg: Config, dica: Bool
+    var botao: Bool { cfg.aparencia.posicao == "canto" }
     var body: some View {
         let maqs = cfg.modulos.macs ? e.maquinas : [], srvs = cfg.modulos.servidores ? e.servidores ?? [] : []
         let ags = cfg.modulos.agentes ? e.agentes ?? [] : [], contas = cfg.modulos.ia ? e.contas ?? [] : []
         VStack(alignment: .leading, spacing: 0) {
             if dica {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(t("Este é o seu notch")).font(.system(size: 13, weight: .semibold))
-                    Text(t("Cada sinal aqui em cima é uma coisa sua. Clique no notch pra abrir tudo; passe o mouse nele pra ver esta legenda de novo."))
+                    Text(botao ? t("Este é o seu botão do FleetNotch") : t("Este é o seu notch")).font(.system(size: 13, weight: .semibold))
+                    Text(botao ? t("Os anéis são o seu Mac; o aro acende quando alguma coisa pede atenção. Clique no botão pra abrir tudo; passe o mouse nele pra ver esta legenda de novo; arraste pra mudar de lugar.")
+                         : t("Cada sinal aqui em cima é uma coisa sua. Clique no notch pra abrir tudo; passe o mouse nele pra ver esta legenda de novo."))
                         .font(.system(size: 11)).foregroundStyle(Paleta.secundario).fixedSize(horizontal: false, vertical: true)
                 }.padding(.bottom, 10)
             }
@@ -2895,7 +3085,7 @@ struct LegendaNotch: View {
             if maqs.isEmpty && srvs.isEmpty && ags.isEmpty && contas.isEmpty {
                 Text(t("Nada configurado ainda: abra os Ajustes no menu da barra.")).font(.system(size: 11)).foregroundStyle(Paleta.secundario)
             }
-            Text(t("Clique no notch pra abrir · botão direito: Ajustes")).font(.system(size: 10)).foregroundStyle(Paleta.terciario).padding(.top, 9)
+            Text(botao ? t("Clique no botão pra abrir · botão direito: Ajustes") : t("Clique no notch pra abrir · botão direito: Ajustes")).font(.system(size: 10)).foregroundStyle(Paleta.terciario).padding(.top, 9)
         }
         .padding(14)
         .frame(width: 300, alignment: .leading)
@@ -3015,10 +3205,12 @@ final class Ilha {
     let notch: CGSize
     let area = CGSize(width: 960, height: 900)  // janela da gaveta: cabe a maior página + sombra; nunca muda de tamanho
     let jNotch = Painel(chave: false), jGaveta = Painel(chave: true), jLegenda = Painel(chave: false)
+    let canto: Bool  // modo botão: jNotch é o botão flutuante no canto de baixo e a gaveta abre presa a ele
+    static let botao: CGFloat = 48  // janela do botão (o círculo tem 40; o resto é a sombra)
     private var legendaPendente: DispatchWorkItem?
     private var fechando: DispatchWorkItem?
     private var porHover = false  // aberta pelo hover: fecha sozinha quando o mouse sai
-    private let nv: NotchView
+    private let nv: Acionador
     private var assinatura: AnyCancellable?
     private var observadores: [Any] = []
     private var monitores: [Any] = []
@@ -3032,13 +3224,20 @@ final class Ilha {
         let barra = t.frame.maxY - t.visibleFrame.maxY  // 0 quando a barra se esconde sozinha
         return CGSize(width: 200, height: barra > 0 ? barra : max(NSApp.mainMenu?.menuBarHeight ?? 0, 24))
     }
+    static func medida(_ t: NSScreen, canto: Bool) -> CGSize { canto ? CGSize(width: botao, height: botao) : medida(t) }
 
-    init(tela: NSScreen, modelo: Modelo, cfg: ConfigStore) {
+    init(tela: NSScreen, modelo: Modelo, cfg: ConfigStore, canto: Bool = false) {
         self.tela = tela
         self.modelo = modelo
         self.cfg = cfg
-        notch = Ilha.medida(tela)
-        nv = NotchView(tamanho: notch)
+        self.canto = canto
+        notch = Ilha.medida(tela, canto: canto)
+        nv = canto ? BotaoView(tamanho: notch) : NotchView(tamanho: notch)
+        if let b = nv as? BotaoView {
+            estado.ancora = Ancora()
+            b.comecou = { [weak self] in self?.mudar(false); self?.esconderLegenda() }
+            b.soltou = { [weak self] in self?.guardarLugar() }
+        }
         nv.clique = { [weak self] in self.map { $0.mudar(!$0.estado.aberta) } }
         nv.passou = { [weak self] dentro in self?.legenda(dentro) }
         jLegenda.ignoresMouseEvents = true  // o conteúdo só existe enquanto ela aparece (escondida, redesenhava a cada dado novo)
@@ -3067,12 +3266,50 @@ final class Ilha {
     static func id(_ t: NSScreen) -> CGDirectDisplayID? { t.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID }
 
     /// Notch no topo-centro; gaveta centrada nele, começando `encaixe` pt acima da base do notch (pescoço e filetes).
+    /// Modo botão: o botão no lugar guardado (ou no canto de baixo, à direita da Dock) e a gaveta presa a ele.
     func posicionar(_ t: NSScreen? = nil) {
         if let t = t { tela = t }
         let f = tela.frame
+        if canto {
+            let b = quadroBotao()
+            jNotch.setFrame(b, display: true)
+            posicionarGaveta(b)
+            return
+        }
         jNotch.setFrame(NSRect(x: (f.midX - notch.width / 2).rounded(), y: f.maxY - notch.height, width: notch.width, height: notch.height), display: true)
         jGaveta.setFrame(NSRect(x: (f.midX - area.width / 2).rounded(), y: f.maxY - notch.height + Medida.encaixe - area.height,
                                 width: area.width, height: area.height), display: false)
+    }
+
+    /// Onde o botão fica: o lugar guardado (distância da borda direita e da de baixo desta tela, pra sobreviver a troca de
+    /// resolução), sempre dentro da tela; sem lugar guardado, no canto de baixo à direita, centrado na faixa da Dock
+    /// (Dock embaixo) ou acima da borda (Dock escondida ou de lado; Dock à direita: à esquerda dela).
+    func quadroBotao() -> NSRect {
+        let f = tela.frame, v = tela.visibleFrame, lado = Ilha.botao
+        let dock = v.minY - f.minY  // altura da faixa da Dock embaixo (0: escondida ou de lado)
+        let direita = f.maxX - v.maxX  // Dock à direita
+        var dx: CGFloat = 12 + direita, dy: CGFloat = dock >= lado ? ((dock - lado) / 2).rounded() : 12
+        if let p = UserDefaults.standard.array(forKey: "botaoCanto") as? [Double], p.count == 2 { dx = p[0]; dy = p[1] }
+        let x = min(max(f.maxX - dx - lado, f.minX), f.maxX - lado), y = min(max(f.minY + dy, f.minY), f.maxY - lado)
+        return NSRect(x: x.rounded(), y: y.rounded(), width: lado, height: lado)
+    }
+
+    /// A gaveta abre do lado do botão que tem mais tela: pra cima e alinhada pela direita no canto de baixo à direita.
+    func posicionarGaveta(_ b: NSRect) {
+        let f = tela.frame, m = Ancora.margem, folga: CGFloat = 8
+        let a = Ancora(direita: b.midX > f.midX, acima: b.midY < f.midY)
+        if estado.ancora != a { estado.ancora = a }
+        let x = a.direita ? b.maxX + m - area.width : b.minX - m
+        // pra cima: começa acima do botão E acima da faixa da Dock (o botão mora dentro dela; a gaveta não cobre a Dock)
+        let y = a.acima ? max(b.maxY, tela.visibleFrame.minY) + folga - m : b.minY - folga + m - area.height
+        jGaveta.setFrame(NSRect(x: x.rounded(), y: y.rounded(), width: area.width, height: area.height), display: false)
+    }
+
+    /// Soltou o botão depois de arrastar: guarda o lugar (vale pra todas as telas, contado da borda direita e da de baixo).
+    func guardarLugar() {
+        let f = tela.frame, b = jNotch.frame
+        UserDefaults.standard.set([Double(f.maxX - b.maxX), Double(b.minY - f.minY)], forKey: "botaoCanto")
+        posicionar()
     }
 
     func reafirmar() {
@@ -3119,7 +3356,13 @@ final class Ilha {
         let v = jLegenda.contentView ?? NSHostingView(rootView: ComIdioma { [modelo, cfg, estado] in LegendaJanela(m: modelo, cfg: cfg, ilha: estado) })
         jLegenda.contentView = v
         let s = v.fittingSize, f = tela.frame
-        jLegenda.setFrame(NSRect(x: (f.midX - s.width / 2).rounded(), y: f.maxY - notch.height - 8 - s.height, width: s.width, height: s.height), display: true)
+        if canto {  // modo botão: a legenda nasce do lado do botão que tem mais tela, como a gaveta
+            let b = jNotch.frame, a = estado.ancora ?? Ancora()
+            let x = min(max(a.direita ? b.maxX - s.width : b.minX, f.minX + 4), f.maxX - s.width - 4)
+            jLegenda.setFrame(NSRect(x: x.rounded(), y: (a.acima ? b.maxY + 8 : b.minY - 8 - s.height).rounded(), width: s.width, height: s.height), display: true)
+        } else {
+            jLegenda.setFrame(NSRect(x: (f.midX - s.width / 2).rounded(), y: f.maxY - notch.height - 8 - s.height, width: s.width, height: s.height), display: true)
+        }
         jLegenda.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { c in c.duration = Paleta.reduzir ? 0 : 0.18; jLegenda.animator().alphaValue = 1 }
     }
@@ -3152,6 +3395,7 @@ final class Ilha {
 
     func noCorpo(_ p: CGPoint) -> Bool {
         let t = estado.tamanho
+        if let a = estado.ancora { return a.corpo(t, em: area).insetBy(dx: 0, dy: -6).contains(p) }
         return abs(p.x - area.width / 2) <= t.width / 2 && p.y >= Medida.encaixe - 6 && p.y <= Medida.encaixe + t.height
     }
 
@@ -3263,6 +3507,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var fundo: NSWindow?, faixa: NSWindow?
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        // uma cópia só: o LaunchAgent do install.sh já abre o app no login; se ele TAMBÉM estiver em Itens de Início (ou
+        // alguém abrir de novo pelo Finder), a segunda cópia sai na hora. Fica a de pid menor (as duas nascendo juntas no
+        // login não saem as duas). Saída com sucesso: o KeepAlive do LaunchAgent (SuccessfulExit = false) não a reabre.
+        let eu = ProcessInfo.processInfo.processIdentifier
+        if let id = Bundle.main.bundleIdentifier,
+           NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0.processIdentifier < eu }) {
+            NSApp.terminate(nil)
+            return
+        }
         modelo.demo = { [cfg] in cfg.c.demo }
         modelo.iniciar()
         if ProcessInfo.processInfo.environment["FROTA_FUNDO"] != nil, let t = NSScreen.screens.first {
@@ -3387,7 +3640,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var x = c
         x.visual = CVisual()
         x.precos = []
-        x.aparencia.corAtencao = ""; x.aparencia.corCritico = ""; x.aparencia.ilha = true; x.aparencia.todasTelas = false; x.aparencia.atalho = false
+        x.aparencia.corAtencao = ""; x.aparencia.corCritico = ""; x.aparencia.ilha = true; x.aparencia.todasTelas = false; x.aparencia.posicao = "topo"; x.aparencia.atalho = false
         x.modulos.copiados = false; x.modulos.ordem = []; x.modulos.acoes = true; x.modulos.pergunta = true
         x.aparelhos = [:]
         return x
@@ -3410,13 +3663,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func montarIlhas() {
         let ap = cfg.c.aparencia
         let telas = !ap.ilha ? [] : ap.todasTelas ? NSScreen.screens : Array(NSScreen.screens.prefix(1))  // [0] = tela da barra
+        let canto = ap.posicao == "canto"
         var novas: [Ilha] = []
         for t in telas {
-            if let i = ilhas.first(where: { $0.id == Ilha.id(t) && $0.notch == Ilha.medida(t) }), !novas.contains(where: { $0 === i }) {
+            if let i = ilhas.first(where: { $0.id == Ilha.id(t) && $0.canto == canto && $0.notch == Ilha.medida(t, canto: canto) }), !novas.contains(where: { $0 === i }) {
                 i.posicionar(t)
                 novas.append(i)
             } else {
-                novas.append(Ilha(tela: t, modelo: modelo, cfg: cfg))
+                novas.append(Ilha(tela: t, modelo: modelo, cfg: cfg, canto: canto))
             }
         }
         for i in ilhas where !novas.contains(where: { $0 === i }) { i.encerrar() }

@@ -23,7 +23,6 @@
   "Ordem na gaveta": "Orden en el panel",
   "Arraste pra reordenar. E-mail, Orca e Sincronização vizinhos dividem a mesma linha.": "Arrastra para reordenar. Si Correo, Orca y Sincronización quedan juntos, comparten la misma línea.",
   "Ilha": "Isla",
-  "Mostrar a ilha no topo da tela": "Mostrar la isla en la parte superior de la pantalla",
   "Telas": "Pantallas",
   "Só a principal": "Solo la principal",
   "Todas as telas": "Todas las pantallas",
@@ -791,5 +790,15 @@
   "Cache 1 h": "Caché 1 h",
   "OK": "OK",
   "Esta conta não tem fonte local de uso (Ajustes › IA › De onde vem o uso).": "Esta cuenta no tiene fuente local de uso (Ajustes › IA › De dónde viene el uso).",
-  "Conta não encontrada": "Cuenta no encontrada"
+  "Conta não encontrada": "Cuenta no encontrada",
+  "Mostrar a ilha": "Mostrar la isla",
+  "Onde": "Dónde",
+  "No topo, no notch": "Arriba, en el notch",
+  "Botão no canto de baixo": "Botón en la esquina inferior",
+  "Pôr o botão de volta no canto": "Devolver el botón a la esquina",
+  "O botão fica no canto de baixo, à direita da Dock, e abre a mesma gaveta pra cima: o topo fica livre pra outro app de notch. Arraste o botão pra onde quiser.": "El botón queda en la esquina inferior, a la derecha del Dock, y abre el mismo cajón hacia arriba: la parte de arriba queda libre para otra app de notch. Arrastra el botón donde quieras.",
+  "crítico": "crítico",
+  "Este é o seu botão do FleetNotch": "Este es tu botón de FleetNotch",
+  "Os anéis são o seu Mac; o aro acende quando alguma coisa pede atenção. Clique no botão pra abrir tudo; passe o mouse nele pra ver esta legenda de novo; arraste pra mudar de lugar.": "Los anillos son tu Mac; el aro se enciende cuando algo necesita atención. Haz clic en el botón para abrirlo todo; pasa el ratón por encima para ver esta leyenda otra vez; arrástralo para moverlo.",
+  "Clique no botão pra abrir · botão direito: Ajustes": "Clic en el botón para abrir · clic derecho: Ajustes"
 }

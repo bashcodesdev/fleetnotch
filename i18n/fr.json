@@ -23,7 +23,6 @@
   "Ordem na gaveta": "Ordre dans le tiroir",
   "Arraste pra reordenar. E-mail, Orca e Sincronização vizinhos dividem a mesma linha.": "Faites glisser pour réorganiser. E-mail, Orca et Synchronisation partagent la même ligne lorsqu’ils sont voisins.",
   "Ilha": "Île",
-  "Mostrar a ilha no topo da tela": "Afficher l’île en haut de l’écran",
   "Telas": "Écrans",
   "Só a principal": "Écran principal uniquement",
   "Todas as telas": "Tous les écrans",
@@ -791,5 +790,15 @@
   "Cache 1 h": "Cache 1 h",
   "OK": "OK",
   "Esta conta não tem fonte local de uso (Ajustes › IA › De onde vem o uso).": "Ce compte n’a pas de source d’usage locale (Réglages › IA › Source de l’usage).",
-  "Conta não encontrada": "Compte introuvable"
+  "Conta não encontrada": "Compte introuvable",
+  "Mostrar a ilha": "Afficher l’île",
+  "Onde": "Où",
+  "No topo, no notch": "En haut, dans l’encoche",
+  "Botão no canto de baixo": "Bouton dans le coin inférieur",
+  "Pôr o botão de volta no canto": "Remettre le bouton dans le coin",
+  "O botão fica no canto de baixo, à direita da Dock, e abre a mesma gaveta pra cima: o topo fica livre pra outro app de notch. Arraste o botão pra onde quiser.": "Le bouton se place dans le coin inférieur, à droite du Dock, et ouvre le même tiroir vers le haut : le haut de l’écran reste libre pour une autre app d’encoche. Faites glisser le bouton où vous voulez.",
+  "crítico": "critique",
+  "Este é o seu botão do FleetNotch": "Voici votre bouton FleetNotch",
+  "Os anéis são o seu Mac; o aro acende quando alguma coisa pede atenção. Clique no botão pra abrir tudo; passe o mouse nele pra ver esta legenda de novo; arraste pra mudar de lugar.": "Les anneaux, c’est votre Mac ; le contour s’allume quand quelque chose demande votre attention. Cliquez sur le bouton pour tout ouvrir ; survolez-le pour revoir cette légende ; faites-le glisser pour le déplacer.",
+  "Clique no botão pra abrir · botão direito: Ajustes": "Cliquez sur le bouton pour ouvrir · clic droit : Réglages"
 }

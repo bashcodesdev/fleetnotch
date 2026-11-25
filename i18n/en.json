@@ -23,7 +23,6 @@
   "Ordem na gaveta": "Drawer Order",
   "Arraste pra reordenar. E-mail, Orca e Sincronização vizinhos dividem a mesma linha.": "Drag to reorder. Email, Orca, and Sync share a row when they’re next to each other.",
   "Ilha": "Island",
-  "Mostrar a ilha no topo da tela": "Show the island at the top of the screen",
   "Telas": "Displays",
   "Só a principal": "Main display only",
   "Todas as telas": "All displays",
@@ -791,5 +790,15 @@
   "Cache 1 h": "Cache 1 h",
   "OK": "OK",
   "Esta conta não tem fonte local de uso (Ajustes › IA › De onde vem o uso).": "This account has no local usage source (Settings › AI › Usage source).",
-  "Conta não encontrada": "Account not found"
+  "Conta não encontrada": "Account not found",
+  "Mostrar a ilha": "Show the island",
+  "Onde": "Where",
+  "No topo, no notch": "At the top, in the notch",
+  "Botão no canto de baixo": "Button in the bottom corner",
+  "Pôr o botão de volta no canto": "Put the button back in the corner",
+  "O botão fica no canto de baixo, à direita da Dock, e abre a mesma gaveta pra cima: o topo fica livre pra outro app de notch. Arraste o botão pra onde quiser.": "The button sits in the bottom corner, right of the Dock, and opens the same drawer upward: the top stays free for another notch app. Drag the button wherever you like.",
+  "crítico": "critical",
+  "Este é o seu botão do FleetNotch": "This is your FleetNotch button",
+  "Os anéis são o seu Mac; o aro acende quando alguma coisa pede atenção. Clique no botão pra abrir tudo; passe o mouse nele pra ver esta legenda de novo; arraste pra mudar de lugar.": "The rings are your Mac; the rim lights up when something needs you. Click the button to open everything; hover over it to see this legend again; drag it to move it.",
+  "Clique no botão pra abrir · botão direito: Ajustes": "Click the button to open · right-click: Settings"
 }

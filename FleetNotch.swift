@@ -1122,11 +1122,14 @@ struct Numeros: View {
                 HStack(spacing: 3) {
                     Circle().fill(Paleta.metricas[i]).frame(width: 5, height: 5)
                     Text(Paleta.nomes[i]).font(.system(size: tamanho - 1, weight: .semibold)).foregroundStyle(Paleta.terciario)
-                    Text("\(v[i])").font(.system(size: tamanho, weight: .medium, design: .rounded).monospacedDigit())
+                    // com a unidade: "CPU 17%"; temperatura em graus ("TEMP 45°")
+                    Text("\(v[i])" + (visual.metricas.indices.contains(i) && visual.metricas[i] == "temp" ? "°" : "%"))
+                        .font(.system(size: tamanho, weight: .medium, design: .rounded).monospacedDigit())
                         .foregroundStyle(Paleta.secundario).contentTransition(.numericText(value: Double(v[i])))
                 }
             }
         }
+        .lineLimit(1).fixedSize()  // com o "%" a linha passa da largura do mostrador: nunca quebra ("CP U", "78 %")
     }
 }
 

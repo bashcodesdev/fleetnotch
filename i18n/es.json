@@ -800,5 +800,16 @@
   "crítico": "crítico",
   "Este é o seu botão do FleetNotch": "Este es tu botón de FleetNotch",
   "Os anéis são o seu Mac; o aro acende quando alguma coisa pede atenção. Clique no botão pra abrir tudo; passe o mouse nele pra ver esta legenda de novo; arraste pra mudar de lugar.": "Los anillos son tu Mac; el aro se enciende cuando algo necesita atención. Haz clic en el botón para abrirlo todo; pasa el ratón por encima para ver esta leyenda otra vez; arrástralo para moverlo.",
-  "Clique no botão pra abrir · botão direito: Ajustes": "Clic en el botón para abrir · clic derecho: Ajustes"
+  "Clique no botão pra abrir · botão direito: Ajustes": "Clic en el botón para abrir · clic derecho: Ajustes",
+  "Tela": "Pantalla",
+  "ver a tela": "ver la pantalla",
+  "Arquivos": "Archivos",
+  "no Finder": "en Finder",
+  "Ver a tela com": "Ver la pantalla con",
+  "Compartilhamento de Tela": "Compartir pantalla",
+  "Acesso remoto": "Acceso remoto",
+  "não abriu: {0}": "no se abrió: {0}",
+  "Os botões Tela, Terminal e Arquivos aparecem na página de cada Mac remoto, pelo endereço da Tailscale (em casa ou fora). No outro Mac: Compartilhamento de Tela, Login Remoto e Compartilhamento de Arquivos ligados em Ajustes do Sistema › Geral › Compartilhamento.": "Los botones Pantalla, Terminal y Archivos aparecen en la página de cada Mac remoto y usan su dirección de Tailscale (en casa o fuera). En el otro Mac, activa Compartir pantalla, Sesión remota y Compartir archivos en Ajustes del Sistema › General › Compartir.",
+  "Compartilhamento de Arquivos desligado lá": "Compartir archivos está desactivado allí",
+  "Compartilhamento de Tela desligado lá": "Compartir pantalla está desactivado allí"
 }

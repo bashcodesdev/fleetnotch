@@ -4,7 +4,7 @@
     python3 acoes.py <acao> [--maquina NOME_TAILSCALE] [--ids a,b] [--volume NOME] [--pid N] [--alvo X]   → 1 JSON
 
 Ações: cache-previa · cache-limpar --ids · tamanhos · lixeira-esvaziar · ejetar --volume · reiniciar --pid ·
-       abrir --alvo monitor|downloads|terminal
+       abrir --alvo monitor|downloads|terminal|tela|arquivos   (terminal, tela e arquivos: num Mac remoto, abertos aqui)
 
 Segurança (nada aqui pede sudo nem mexe em configuração):
 - O que pode ser apagado é a lista FIXA abaixo (CACHES). A execução recebe só ids e recalcula cada caminho dela;
@@ -13,7 +13,7 @@ Segurança (nada aqui pede sudo nem mexe em configuração):
 - Cache de app aberto é pulado (o app pode estar usando).
 - Tudo que apaga vai pro ~/Library/Logs/fleetnotch/acoes.log do Mac onde foi apagado (e um resumo no do Mac do app).
 - A UI só chama "limpar"/"esvaziar"/"ejetar"/"reiniciar" depois da prévia e do 2º clique."""
-import json, os, plistlib, re, shutil, subprocess, sys, time
+import json, os, plistlib, re, shutil, socket, subprocess, sys, time
 
 try:
     from comum import t
@@ -480,6 +480,28 @@ def controlador(acao, a):
         r = local(acao, a)
     else:
         dest = coleta.destino(dict(no, usuario=m.get('usuario')))
+        if acao == 'abrir' and a.get('alvo') in ('tela', 'arquivos'):
+            # a tela (vnc://) ou os arquivos (smb://) daquele Mac, abertos NESTE, pelo IP da Tailscale (em casa vai
+            # direto, fora passa pelo relay). O app de tela é forçado pelo bundle id: o Jump Desktop também se registra
+            # pra vnc://, e sem isso quem abre é o último instalado.
+            ip, u = no.get('ip') or '', m.get('usuario') or coleta.CFG.get('usuarioSSH') or ''
+            if not re.fullmatch(r'[\w.:-]+', ip) or (u and not re.fullmatch(r'[\w.-]+', u)):
+                return {'erro': t('host inválido')}
+            alvo = (u + '@' if u else '') + (f'[{ip}]' if ':' in ip else ip)
+            # o serviço desligado lá faz o macOS falhar calado (o smb:// nem dá erro): testa a porta antes e diz o porquê
+            porta = 445 if a['alvo'] == 'arquivos' else 5900
+            try:
+                socket.create_connection((ip, porta), timeout=3).close()
+            except OSError:
+                return {'erro': t('Compartilhamento de Arquivos desligado lá') if porta == 445 else t('Compartilhamento de Tela desligado lá'),
+                        'maquina': nome}
+            if a['alvo'] == 'arquivos':
+                cmd = ['open', f'smb://{alvo}']
+            else:
+                app = (coleta.CFG.get('aparencia') or {}).get('appTela') or 'compartilhamento'
+                cmd = ['open', '-b', 'com.p5sys.jump.mac.viewer' if app == 'jump' else 'com.apple.ScreenSharing', f'vnc://{alvo}']
+            rc, _, err = sh(cmd)
+            return {'ok': rc == 0, 'maquina': nome, **({} if rc == 0 else {'erro': t('não abriu: {0}', err.strip()[:120])})}
         if acao == 'abrir' and a.get('alvo') == 'terminal':  # um Terminal neste Mac com SSH aberto naquele
             if not re.fullmatch(r'[\w.@:-]+', dest):
                 return {'erro': t('host inválido')}

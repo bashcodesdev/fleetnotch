@@ -330,7 +330,21 @@ final class Acoes: ObservableObject {
     @Published var tamanhos: [String: Tamanhos] = [:]  // por Mac (nome no Tailscale)
     @Published var previas: [String: Previa] = [:]
     @Published var fases: [String: Fase] = [:]
+    @Published var avisos: [String: String] = [:]  // "<Mac>:<alvo>" → por que o acesso remoto não abriu (some em 8 s)
     private var pedidos: [String: Date] = [:]
+
+    /// Tela, Terminal ou Arquivos daquele Mac, abertos neste. Se não abrir (serviço desligado lá, Mac offline), o motivo
+    /// aparece embaixo do botão por alguns segundos em vez de falhar calado.
+    func abrirRemoto(_ ts: String, _ alvo: String) {
+        let k = ts + ":" + alvo
+        avisos[k] = nil
+        rodar(["abrir", "--alvo", alvo, "--maquina", ts]) { [weak self] d in
+            guard let r = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { self?.avisos[k] = t("o Mac não respondeu"); return }
+            guard let e = r["erro"] as? String else { return }
+            self?.avisos[k] = e
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { if self?.avisos[k] == e { self?.avisos[k] = nil } }
+        }
+    }
 
     func rodar(_ args: [String], fim: @escaping (Data) -> Void) {
         let script = Bundle.main.path(forResource: "acoes", ofType: "py")!
@@ -2131,7 +2145,10 @@ struct BarraAcoes: View {
                 if local {
                     BotaoAcao(simbolo: "waveform.path.ecg", nome: t("Monitor de Atividade|Monitor"), ativo: false, valor: t("Monitor de Atividade|de Atividade")) { acoes.rodar(["abrir", "--alvo", "monitor"]) { _ in } }
                 } else {
-                    BotaoAcao(simbolo: "terminal", nome: "Terminal", ativo: false, valor: t("SSH neste Mac")) { acoes.rodar(["abrir", "--alvo", "terminal", "--maquina", ts]) { _ in } }
+                    // acesso remoto: tudo pelo endereço da Tailscale (o mesmo que o coletor usa), aberto NESTE Mac
+                    BotaoAcao(simbolo: "display", nome: t("Tela"), ativo: false, valor: t("ver a tela"), aviso: acoes.avisos[ts + ":tela"]) { acoes.abrirRemoto(ts, "tela") }
+                    BotaoAcao(simbolo: "terminal", nome: "Terminal", ativo: false, valor: t("SSH neste Mac"), aviso: acoes.avisos[ts + ":terminal"]) { acoes.abrirRemoto(ts, "terminal") }
+                    BotaoAcao(simbolo: "folder", nome: t("Arquivos"), ativo: false, valor: t("no Finder"), aviso: acoes.avisos[ts + ":arquivos"]) { acoes.abrirRemoto(ts, "arquivos") }
                 }
             }
         }
@@ -2139,7 +2156,9 @@ struct BarraAcoes: View {
 }
 
 struct BotaoAcao: View {
-    let simbolo: String, nome: String, ativo: Bool, valor: String?, acao: () -> Void
+    let simbolo: String, nome: String, ativo: Bool, valor: String?
+    var aviso: String? = nil  // por que não deu certo: no lugar do valor, em âmbar, até duas linhas
+    let acao: () -> Void
     var body: some View {
         Button(action: acao) {
             VStack(spacing: 4) {
@@ -2148,7 +2167,12 @@ struct BotaoAcao: View {
                     Image(systemName: simbolo).font(.system(size: 13, weight: .medium)).foregroundStyle(ativo ? Color.black : Paleta.secundario)
                 }.frame(width: 34, height: 34)
                 Text(nome).font(.system(size: 11)).foregroundStyle(Paleta.secundario).lineLimit(1)
-                Text(valor ?? " ").font(.system(size: 10).monospacedDigit()).foregroundStyle(Paleta.terciario).lineLimit(1).truncationMode(.middle)
+                if let aviso = aviso {
+                    Text(aviso).font(.system(size: 10)).foregroundStyle(Paleta.ambar).lineLimit(2).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(valor ?? " ").font(.system(size: 10).monospacedDigit()).foregroundStyle(Paleta.terciario).lineLimit(1).truncationMode(.middle)
+                }
             }.frame(width: 92).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
@@ -3643,7 +3667,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var x = c
         x.visual = CVisual()
         x.precos = []
-        x.aparencia.corAtencao = ""; x.aparencia.corCritico = ""; x.aparencia.ilha = true; x.aparencia.todasTelas = false; x.aparencia.posicao = "topo"; x.aparencia.atalho = false
+        x.aparencia.corAtencao = ""; x.aparencia.corCritico = ""; x.aparencia.ilha = true; x.aparencia.todasTelas = false; x.aparencia.posicao = "topo"; x.aparencia.appTela = ""; x.aparencia.atalho = false
         x.modulos.copiados = false; x.modulos.ordem = []; x.modulos.acoes = true; x.modulos.pergunta = true
         x.aparelhos = [:]
         return x

@@ -800,5 +800,16 @@
   "crítico": "critical",
   "Este é o seu botão do FleetNotch": "This is your FleetNotch button",
   "Os anéis são o seu Mac; o aro acende quando alguma coisa pede atenção. Clique no botão pra abrir tudo; passe o mouse nele pra ver esta legenda de novo; arraste pra mudar de lugar.": "The rings are your Mac; the rim lights up when something needs you. Click the button to open everything; hover over it to see this legend again; drag it to move it.",
-  "Clique no botão pra abrir · botão direito: Ajustes": "Click the button to open · right-click: Settings"
+  "Clique no botão pra abrir · botão direito: Ajustes": "Click the button to open · right-click: Settings",
+  "Tela": "Screen",
+  "ver a tela": "see the screen",
+  "Arquivos": "Files",
+  "no Finder": "in Finder",
+  "Ver a tela com": "Open the screen with",
+  "Compartilhamento de Tela": "Screen Sharing",
+  "Acesso remoto": "Remote access",
+  "não abriu: {0}": "did not open: {0}",
+  "Os botões Tela, Terminal e Arquivos aparecem na página de cada Mac remoto, pelo endereço da Tailscale (em casa ou fora). No outro Mac: Compartilhamento de Tela, Login Remoto e Compartilhamento de Arquivos ligados em Ajustes do Sistema › Geral › Compartilhamento.": "The Screen, Terminal and Files buttons appear on each remote Mac’s page and use its Tailscale address (at home or away). On the other Mac, turn on Screen Sharing, Remote Login and File Sharing in System Settings › General › Sharing.",
+  "Compartilhamento de Arquivos desligado lá": "File Sharing is off on that Mac",
+  "Compartilhamento de Tela desligado lá": "Screen Sharing is off on that Mac"
 }

@@ -73,6 +73,9 @@ struct CAparencia: Codable, Equatable {
     /// Dock, que abre a mesma gaveta pra cima). "canto" deixa o topo livre pra outro app de notch/Dynamic Island.
     /// Sem a chave na config, vale o padrão deste Mac: `./install.sh --canto` grava "canto" (defaults posicaoPadrao).
     var posicao = UserDefaults.standard.string(forKey: "posicaoPadrao") ?? "topo"
+    /// Botão "Tela" da página do Mac: "compartilhamento" (Compartilhamento de Tela da Apple) ou "jump" (Jump Desktop).
+    /// Lido pelo acoes.py na hora do clique (vnc://<ip da Tailscale>, aberto à força no app escolhido).
+    var appTela = "compartilhamento"
     var limites: [String: [Int]] = ["cpu": [60, 85], "gpu": [60, 85], "ram": [80, 92], "temp": [85, 95], "disco": [10, 5], "ia": [80, 95]]
 }
 struct Config: Codable, Equatable {
@@ -300,6 +303,15 @@ struct AbaGeral: View {
                     Toggle(t("Pergunta rápida"), isOn: $store.c.modulos.pergunta)
                     Toggle(t("Ações nos Macs"), isOn: $store.c.modulos.acoes)
                     Toggle(t("Copiados (histórico do ⌘C)"), isOn: $store.c.modulos.copiados)
+                }
+                Section {
+                    Picker(t("Ver a tela com"), selection: $store.c.aparencia.appTela) {
+                        Text(t("Compartilhamento de Tela")).tag("compartilhamento")
+                        Text(verbatim: "Jump Desktop").tag("jump")
+                    }
+                } header: { Text(t("Acesso remoto")) } footer: {
+                    Text(t("Os botões Tela, Terminal e Arquivos aparecem na página de cada Mac remoto, pelo endereço da Tailscale (em casa ou fora). No outro Mac: Compartilhamento de Tela, Login Remoto e Compartilhamento de Arquivos ligados em Ajustes do Sistema › Geral › Compartilhamento."))
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Section(t("Coleta")) {
                     Picker(t("Atualizar a cada"), selection: $store.c.intervalo) {

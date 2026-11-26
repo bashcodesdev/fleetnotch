@@ -800,5 +800,16 @@
   "crítico": "critique",
   "Este é o seu botão do FleetNotch": "Voici votre bouton FleetNotch",
   "Os anéis são o seu Mac; o aro acende quando alguma coisa pede atenção. Clique no botão pra abrir tudo; passe o mouse nele pra ver esta legenda de novo; arraste pra mudar de lugar.": "Les anneaux, c’est votre Mac ; le contour s’allume quand quelque chose demande votre attention. Cliquez sur le bouton pour tout ouvrir ; survolez-le pour revoir cette légende ; faites-le glisser pour le déplacer.",
-  "Clique no botão pra abrir · botão direito: Ajustes": "Cliquez sur le bouton pour ouvrir · clic droit : Réglages"
+  "Clique no botão pra abrir · botão direito: Ajustes": "Cliquez sur le bouton pour ouvrir · clic droit : Réglages",
+  "Tela": "Écran",
+  "ver a tela": "voir l’écran",
+  "Arquivos": "Fichiers",
+  "no Finder": "dans le Finder",
+  "Ver a tela com": "Voir l’écran avec",
+  "Compartilhamento de Tela": "Partage d’écran",
+  "Acesso remoto": "Accès à distance",
+  "não abriu: {0}": "ne s’est pas ouvert : {0}",
+  "Os botões Tela, Terminal e Arquivos aparecem na página de cada Mac remoto, pelo endereço da Tailscale (em casa ou fora). No outro Mac: Compartilhamento de Tela, Login Remoto e Compartilhamento de Arquivos ligados em Ajustes do Sistema › Geral › Compartilhamento.": "Les boutons Écran, Terminal et Fichiers apparaissent sur la page de chaque Mac distant et utilisent son adresse Tailscale (chez vous ou ailleurs). Sur l’autre Mac, activez Partage d’écran, Session à distance et Partage de fichiers dans Réglages Système › Général › Partage.",
+  "Compartilhamento de Arquivos desligado lá": "Partage de fichiers désactivé là-bas",
+  "Compartilhamento de Tela desligado lá": "Partage d’écran désactivé là-bas"
 }

@@ -811,5 +811,9 @@
   "não abriu: {0}": "no se abrió: {0}",
   "Os botões Tela, Terminal e Arquivos aparecem na página de cada Mac remoto, pelo endereço da Tailscale (em casa ou fora). No outro Mac: Compartilhamento de Tela, Login Remoto e Compartilhamento de Arquivos ligados em Ajustes do Sistema › Geral › Compartilhamento.": "Los botones Pantalla, Terminal y Archivos aparecen en la página de cada Mac remoto y usan su dirección de Tailscale (en casa o fuera). En el otro Mac, activa Compartir pantalla, Sesión remota y Compartir archivos en Ajustes del Sistema › General › Compartir.",
   "Compartilhamento de Arquivos desligado lá": "Compartir archivos está desactivado allí",
-  "Compartilhamento de Tela desligado lá": "Compartir pantalla está desactivado allí"
+  "Compartilhamento de Tela desligado lá": "Compartir pantalla está desactivado allí",
+  "Acessar remoto": "Acceso remoto",
+  "Abre a tela deste Mac numa janela grande; o botão verde põe em tela cheia": "Abre la pantalla de este Mac en una ventana grande; el botón verde la pone en pantalla completa",
+  "Permita o FleetNotch em Acessibilidade pra abrir grande": "Permite FleetNotch en Accesibilidad para abrirla grande",
+  "Ações": "Acciones"
 }

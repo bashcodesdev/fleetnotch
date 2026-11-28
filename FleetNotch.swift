@@ -1,6 +1,7 @@
 // Frota na barra de menus + "ilha" estilo notch/Dynamic Island no topo da tela.
 // Casca fina: roda coleta.py (fica vivo e imprime 1 linha JSON por ciclo) e desenha. O que medir, cores, limiares
 // e textos moram no Python; aqui só se mostra. A UI só redesenha quando chega linha nova (sem timer, sem polling).
+import ApplicationServices
 import Carbon
 import Combine
 import CoreLocation
@@ -338,11 +339,22 @@ final class Acoes: ObservableObject {
     func abrirRemoto(_ ts: String, _ alvo: String) {
         let k = ts + ":" + alvo
         avisos[k] = nil
+        let antes = alvo == "tela" ? JanelaRemota.instantaneo() : [:]  // as janelas que já existiam (a nova é a da sessão)
         rodar(["abrir", "--alvo", alvo, "--maquina", ts]) { [weak self] d in
             guard let r = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { self?.avisos[k] = t("o Mac não respondeu"); return }
-            guard let e = r["erro"] as? String else { return }
-            self?.avisos[k] = e
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { if self?.avisos[k] == e { self?.avisos[k] = nil } }
+            if let e = r["erro"] as? String {
+                self?.avisos[k] = e
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) { if self?.avisos[k] == e { self?.avisos[k] = nil } }
+                return
+            }
+            // a tela abriu: espera a janela da sessão (depois do login) e estica no espaço visível da tela
+            if alvo == "tela", let b = r["app"] as? String {
+                let chaves = [r["ip"], r["host"], r["maquina"]].compactMap { $0 as? String }.filter { !$0.isEmpty }
+                JanelaRemota.maximizar(bundle: b, chaves: chaves, antes: antes[b] ?? []) { [weak self] aviso in
+                    self?.avisos[k] = aviso
+                    if let aviso { DispatchQueue.main.asyncAfter(deadline: .now() + 10) { if self?.avisos[k] == aviso { self?.avisos[k] = nil } } }
+                }
+            }
         }
     }
 
@@ -755,7 +767,8 @@ struct IlhaView: View {
                 PaginaMac(q: q, voltar: voltar, acoes: m.acoes, ilha: e, comAcoes: cfg.c.modulos.acoes, nomes: cfg.c.aparelhos, abrir: abrir)
                     .padding(20).pagina(p).transition(ida)
             } else {
-                Mostrador(e: m.estado, ilha: e, cfg: cfg.c, pergunta: m.pergunta, copiados: m.copiados, legenda: !legendaVista, abrir: abrir)
+                Mostrador(e: m.estado, ilha: e, cfg: cfg.c, pergunta: m.pergunta, copiados: m.copiados, legenda: !legendaVista, abrir: abrir,
+                          acoes: m.acoes)
                     .padding(.horizontal, 20).padding(.top, 14 * Paleta.respiro).padding(.bottom, 14 * Paleta.respiro)
                     .pagina("frota").transition(volta)  // a frota sai e volta pela esquerda
             }
@@ -782,6 +795,7 @@ struct Mostrador: View {
     @ObservedObject var copiados: Copiados
     let legenda: Bool
     let abrir: (String) -> Void
+    var acoes: Acoes? = nil  // "Acessar remoto" na faixa do Mac em foco
     static let cartoes: Set<String> = ["email", "orca", "sincronizacao"]
 
     var body: some View {
@@ -922,9 +936,17 @@ struct Mostrador: View {
             HStack(alignment: .top, spacing: 0) {
                 // a faixa inteira é UMA peça por Mac: quando o foco muda de Mac, ela troca de uma vez (sem item misturado)
                 HStack(alignment: .top, spacing: 0) {
-                    // a rede (com o tráfego) fica sempre, no fim; os outros enchem o resto das 7 vagas
-                    let rede = aps.filter { $0.net != nil }, faixa = Array(aps.filter { $0.net == nil }.prefix(7 - rede.count)) + rede
+                    // a rede (com o tráfego) fica sempre, no fim; os outros enchem o resto das 7 vagas. Mac remoto e no ar:
+                    // "Acessar remoto" depois da rede (e uma vaga a menos pros periféricos)
+                    let remoto = foco.flatMap { q in q.local != true && q.medidas != nil && acoes != nil && cfg.modulos.acoes ? q.ts : nil }
+                    let rede = aps.filter { $0.net != nil }
+                    let faixa = Array(aps.filter { $0.net == nil }.prefix(7 - rede.count - (remoto == nil ? 0 : 2))) + rede
                     ForEach(faixa) { a in Dispositivo(a: a).opacity(luz("ap:" + a.id)).alvo("ap:" + a.id).editavel("editar:ap:" + a.id, abrir) }
+                    if let ts = remoto, let acoes {
+                        BotaoRemoto(ts: ts, acoes: acoes)
+                        // as ações (cache, lixeira, reiniciar app, terminal, arquivos) moram na página do Mac: um atalho pra lá
+                        BotaoFaixa(simbolo: "slider.horizontal.3", nome: t("Ações")) { abrir("mac:" + (foco?.nome ?? "")) }
+                    }
                 }.id(foco?.nome ?? "").transition(.troca)
                 Spacer(minLength: 16)
                 if !off.isEmpty {
@@ -1736,6 +1758,46 @@ struct Dispositivo: View {
     }
 }
 
+/// Um botão redondo da faixa do Mac em foco (prato, símbolo e o nome embaixo), do mesmo tamanho dos aparelhos.
+struct BotaoFaixa: View {
+    let simbolo: String, nome: String, acao: () -> Void
+    var body: some View {
+        Button(action: acao) {
+            VStack(spacing: 4) {
+                ZStack {
+                    Circle().fill(Color.white.opacity(Paleta.contraste ? 0.16 : 0.08))
+                    Image(systemName: simbolo).font(.system(size: 12, weight: .semibold)).foregroundStyle(Paleta.secundario)
+                }.frame(width: 30, height: 30)
+                if !Paleta.leve { Text(nome).font(.system(size: 10, weight: .medium)).foregroundStyle(Paleta.secundario).lineLimit(1) }
+            }.frame(width: 64).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+}
+
+/// "Acessar remoto" na faixa do Mac em foco: abre a tela dele (Ajustes › Geral › Acesso remoto) numa janela grande.
+/// Se não abrir, o porquê aparece embaixo em âmbar.
+struct BotaoRemoto: View {
+    let ts: String
+    @ObservedObject var acoes: Acoes
+    var body: some View {
+        let aviso = acoes.avisos[ts + ":tela"]
+        Button { acoes.abrirRemoto(ts, "tela") } label: {
+            VStack(spacing: 4) {
+                ZStack {
+                    Circle().fill(Paleta.ciano.opacity(0.22))
+                    Image(systemName: "rectangle.on.rectangle").font(.system(size: 12, weight: .semibold)).foregroundStyle(Paleta.ciano)
+                }.frame(width: 30, height: 30)
+                if let aviso {
+                    Text(aviso).font(.system(size: 9)).foregroundStyle(Paleta.ambar).lineLimit(2).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if !Paleta.leve {
+                    Text(t("Acessar remoto")).font(.system(size: 10, weight: .medium)).foregroundStyle(Paleta.secundario).lineLimit(1)
+                }
+            }.frame(width: 84).contentShape(Rectangle())
+        }.buttonStyle(.plain).help(t("Abre a tela deste Mac numa janela grande; o botão verde põe em tela cheia"))
+    }
+}
+
 /// O desenho de um periférico no prato: o símbolo do tipo, ou o ícone que o usuário escolheu.
 struct Glifo: View {
     let a: Aparelho, tamanho: CGFloat
@@ -2112,6 +2174,62 @@ struct PaginaMac: View {
     /// Abre o painel da ação (o mesmo botão de novo fecha). A gaveta mede o painel e faz morph pra ele.
     func abrirAcao(_ a: String) {
         withAnimation(Paleta.reduzir ? .easeOut(duration: 0.15) : Paleta.mola) { ilha.acao = ilha.acao == a ? nil : a }
+    }
+}
+
+/// A janela da tela remota (Compartilhamento de Tela ou Jump Desktop) aberta GRANDE: esticada no espaço visível da tela
+/// (sem a barra de menus e a Dock), sem entrar em tela cheia, então o botão verde continua lá pra isso. Nenhum dos dois
+/// apps deixa outro app mudar o tamanho da janela por AppleScript (o Compartilhamento de Tela só tem GetURL), então é
+/// pela Acessibilidade. Sem a permissão, o macOS mostra o pedido e a janela abre no tamanho de sempre.
+enum JanelaRemota {
+    static let apps = ["com.apple.ScreenSharing", "com.p5sys.jump.mac.viewer"]
+
+    static func janelas(_ bundle: String) -> [AXUIElement] {
+        guard let a = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return [] }
+        var v: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(a.processIdentifier), kAXWindowsAttribute as CFString, &v) == .success else { return [] }
+        return v as? [AXUIElement] ?? []
+    }
+    /// As janelas que já existiam antes do clique: a da sessão é a que aparece depois.
+    static func instantaneo() -> [String: [AXUIElement]] {
+        guard AXIsProcessTrusted() else { return [:] }
+        return Dictionary(uniqueKeysWithValues: apps.map { ($0, janelas($0)) })
+    }
+    static func texto(_ j: AXUIElement, _ k: String) -> String {
+        var v: CFTypeRef?
+        return AXUIElementCopyAttributeValue(j, k as CFString, &v) == .success ? v as? String ?? "" : ""
+    }
+    static func tamanho(_ j: AXUIElement) -> CGSize {
+        var v: CFTypeRef?, s = CGSize.zero
+        if AXUIElementCopyAttributeValue(j, kAXSizeAttribute as CFString, &v) == .success, let v { AXValueGetValue(v as! AXValue, .cgSize, &s) }
+        return s
+    }
+
+    /// Espera (até 3 min: a pessoa ainda vai digitar a senha do outro Mac) a janela da sessão e estica UMA vez.
+    /// A da sessão = janela padrão, com título, maior que a do login, e nova (ou com o IP/nome do Mac no título).
+    static func maximizar(bundle: String, chaves: [String], antes: [AXUIElement], aviso: @escaping (String?) -> Void) {
+        let opc = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        guard AXIsProcessTrustedWithOptions(opc) else { aviso(t("Permita o FleetNotch em Acessibilidade pra abrir grande")); return }
+        let fim = Date().addingTimeInterval(180)
+        func tentar() {
+            let js = janelas(bundle).filter { texto($0, kAXSubroleAttribute) == kAXStandardWindowSubrole && !texto($0, kAXTitleAttribute).isEmpty }
+            let comNome = js.first { j in let ti = texto(j, kAXTitleAttribute).lowercased(); return chaves.contains { ti.contains($0.lowercased()) } }
+            let nova = js.first { j in !antes.contains { CFEqual($0, j) } && tamanho(j).width > 480 }
+            if let j = comNome ?? nova, tamanho(j).width > 480 { esticar(j); return }
+            if Date() < fim { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: tentar) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: tentar)
+    }
+
+    /// No espaço visível da tela onde está o mouse (a do botão do FleetNotch). A Acessibilidade conta y de cima, a partir
+    /// da tela principal.
+    static func esticar(_ j: AXUIElement) {
+        let tela = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens[0]
+        let v = tela.visibleFrame, topo = NSScreen.screens[0].frame.maxY
+        var p = CGPoint(x: v.minX, y: topo - v.maxY), s = v.size
+        if let pos = AXValueCreate(.cgPoint, &p) { AXUIElementSetAttributeValue(j, kAXPositionAttribute as CFString, pos) }
+        if let tam = AXValueCreate(.cgSize, &s) { AXUIElementSetAttributeValue(j, kAXSizeAttribute as CFString, tam) }
+        AXUIElementPerformAction(j, kAXRaiseAction as CFString)
     }
 }
 

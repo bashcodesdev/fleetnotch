@@ -495,13 +495,17 @@ def controlador(acao, a):
             except OSError:
                 return {'erro': t('Compartilhamento de Arquivos desligado lá') if porta == 445 else t('Compartilhamento de Tela desligado lá'),
                         'maquina': nome}
+            bundle = None
             if a['alvo'] == 'arquivos':
                 cmd = ['open', f'smb://{alvo}']
             else:
                 app = (coleta.CFG.get('aparencia') or {}).get('appTela') or 'compartilhamento'
-                cmd = ['open', '-b', 'com.p5sys.jump.mac.viewer' if app == 'jump' else 'com.apple.ScreenSharing', f'vnc://{alvo}']
+                bundle = 'com.p5sys.jump.mac.viewer' if app == 'jump' else 'com.apple.ScreenSharing'
+                cmd = ['open', '-b', bundle, f'vnc://{alvo}']
             rc, _, err = sh(cmd)
-            return {'ok': rc == 0, 'maquina': nome, **({} if rc == 0 else {'erro': t('não abriu: {0}', err.strip()[:120])})}
+            # ip e app voltam pro FleetNotch achar a janela da sessão e esticá-la na tela (Acessibilidade)
+            return {'ok': rc == 0, 'maquina': nome, 'ip': ip, 'app': bundle, 'host': a['maquina'],
+                    **({} if rc == 0 else {'erro': t('não abriu: {0}', err.strip()[:120])})}
         if acao == 'abrir' and a.get('alvo') == 'terminal':  # um Terminal neste Mac com SSH aberto naquele
             if not re.fullmatch(r'[\w.@:-]+', dest):
                 return {'erro': t('host inválido')}

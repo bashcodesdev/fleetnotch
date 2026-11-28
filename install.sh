@@ -77,7 +77,15 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>NSLocationWhenInUseUsageDescription</key><string>Pra mostrar o nome da rede Wi-Fi na ilha: o macOS só entrega o nome da rede com Localização. A localização em si não é usada nem guardada.</string>
 </dict></plist>
 EOF
-codesign -s - --force "$APP"
+# assinatura: com um certificado "Apple Development" (vem com o Xcode logado), a permissão de Acessibilidade (usada pra
+# abrir a tela remota grande) sobrevive às atualizações; com a assinatura ad hoc, cada compilação é um app "novo" pro
+# macOS e a permissão precisa ser dada de novo. FLEETNOTCH_ASSINATURA="-" força ad hoc; outro valor escolhe a identidade.
+ASSINA="${FLEETNOTCH_ASSINATURA:-$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/ {print $2; exit}')}"
+if [ -n "$ASSINA" ] && [ "$ASSINA" != "-" ] && codesign -s "$ASSINA" --force "$APP" 2>/dev/null; then
+  echo "assinado com / signed with: $ASSINA"
+else
+  codesign -s - --force "$APP"
+fi
 
 mkdir -p "$HOME/Library/LaunchAgents"
 cat > "$PL" <<EOF

@@ -5,6 +5,7 @@
 
 Ações: cache-previa · cache-limpar --ids · tamanhos · lixeira-esvaziar · ejetar --volume · reiniciar --pid ·
        abrir --alvo monitor|downloads|terminal|tela|arquivos   (terminal, tela e arquivos: num Mac remoto, abertos aqui)
+       reiniciar-mac-pode · reiniciar-mac · reiniciar-mac-configurar (este abre o Terminal AQUI pra pessoa liberar lá)
 
 Segurança (nada aqui pede sudo nem mexe em configuração):
 - O que pode ser apagado é a lista FIXA abaixo (CACHES). A execução recebe só ids e recalcula cada caminho dela;
@@ -438,6 +439,11 @@ def tamanhos():
     return {'lixeira': lixeira(), 'discos': discos_externos(), 'apps': apps_reiniciaveis(processos())}
 
 
+# o único comando que o FleetNotch roda como root, e só depois de a pessoa liberar (sudoers, uma linha, NOPASSWD)
+REINICIAR = ['/sbin/shutdown', '-r', 'now']
+REINICIAR_LISTA = ['/usr/bin/sudo', '-n', '-l', *REINICIAR]  # 0 = liberado sem senha
+
+
 def local(acao, a):
     if acao == 'cache-previa':
         itens = itens_cache(processos())
@@ -455,6 +461,17 @@ def local(acao, a):
     if acao == 'velocidade':  # networkQuality nativo do macOS: consome banda, então só roda quando a pessoa clica
         rc, out, err = sh(['networkQuality', '-c', '-M', '30'], timeout=90)
         return velocidade(out)
+    if acao == 'reiniciar-mac-pode':
+        # só vale com a regra do sudoers que o "Configurar…" instala (NOPASSWD só pra este comando); senão sudo pede senha
+        return {'pode': sh(REINICIAR_LISTA, timeout=10)[0] == 0}
+    if acao == 'reiniciar-mac':
+        if sh(REINICIAR_LISTA, timeout=10)[0] != 0:
+            return {'erro': t('falta liberar este Mac: use Configurar…')}
+        registrar(['reiniciar o Mac (pedido pelo FleetNotch)'])
+        # em 2 s e numa sessão própria: a resposta volta pelo SSH antes de a conexão cair com o reinício
+        subprocess.Popen(['/bin/sh', '-c', 'sleep 2; /usr/bin/sudo -n /sbin/shutdown -r now'], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {'ok': True}
     if acao == 'abrir':
         alvo = {'monitor': ['open', '-a', 'Activity Monitor'], 'downloads': ['open', os.path.join(HOME, 'Downloads')],
                 'lixeira': ['open', os.path.join(HOME, '.Trash')]}.get(a.get('alvo'))
@@ -506,6 +523,26 @@ def controlador(acao, a):
             # ip e app voltam pro FleetNotch achar a janela da sessão e esticá-la na tela (Acessibilidade)
             return {'ok': rc == 0, 'maquina': nome, 'ip': ip, 'app': bundle, 'host': a['maquina'],
                     **({} if rc == 0 else {'erro': t('não abriu: {0}', err.strip()[:120])})}
+        if acao == 'reiniciar-mac-configurar':
+            # o Terminal abre AQUI, entra lá por SSH e pede a senha de administrador DAQUELE Mac (digitada pela pessoa no
+            # Terminal; o FleetNotch nunca vê). Grava uma linha em /etc/sudoers.d só pra "shutdown -r now", validada
+            # pelo visudo antes de instalar (arquivo inválido não entra).
+            if not re.fullmatch(r'[\w.@:-]+', dest):
+                return {'erro': t('host inválido')}
+            arq = re.sub(r'[^\w.-]', '_', a['maquina'])
+            p = os.path.join(coleta.CM, f'reiniciar-{arq}.command')
+            remoto = ('f=$(mktemp) && printf "%s ALL=(root) NOPASSWD: /sbin/shutdown -r now\\n" "$(id -un)" > "$f" && '
+                      'sudo /usr/sbin/visudo -cf "$f" >/dev/null && '
+                      'sudo /usr/bin/install -m 0440 -o root -g wheel "$f" /etc/sudoers.d/fleetnotch-reiniciar && '
+                      'echo && echo "OK: o FleetNotch ja pode reiniciar este Mac."; rm -f "$f"')
+            open(p, 'w').write('#!/bin/zsh\nclear\n'
+                               f'echo "FleetNotch: liberar o botao Reiniciar Mac em {arq}."\n'
+                               'echo "Digite a senha de administrador DAQUELE Mac quando pedir (Password:)."\necho\n'
+                               f"ssh -t {dest} '{remoto}'\n"
+                               'echo; echo "Pode fechar esta janela e clicar em Verificar de novo no FleetNotch."\n')
+            os.chmod(p, 0o700)
+            rc, _, _ = sh(['open', '-a', 'Terminal', p])
+            return {'ok': rc == 0, 'maquina': nome}
         if acao == 'abrir' and a.get('alvo') == 'terminal':  # um Terminal neste Mac com SSH aberto naquele
             if not re.fullmatch(r'[\w.@:-]+', dest):
                 return {'erro': t('host inválido')}
@@ -523,7 +560,7 @@ def controlador(acao, a):
             r = json.loads(out.strip().splitlines()[-1])
         except (ValueError, IndexError):
             return {'erro': t('o Mac não respondeu') if rc else t('resposta inválida')}
-        if acao in ('cache-limpar', 'lixeira-esvaziar', 'ejetar', 'reiniciar'):  # resumo também no log deste Mac
+        if acao in ('cache-limpar', 'lixeira-esvaziar', 'ejetar', 'reiniciar', 'reiniciar-mac'):  # resumo também no log deste Mac
             registrar([f"{nome} (via SSH) · {acao} · " + json.dumps({k: r.get(k) for k in ('liberado', 'ok', 'nome', 'erro') if k in r},
                                                                     ensure_ascii=False)])
     r['maquina'] = nome

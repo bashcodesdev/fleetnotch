@@ -815,5 +815,18 @@
   "Acessar remoto": "Remote access",
   "Abre a tela deste Mac numa janela grande; o botão verde põe em tela cheia": "Opens this Mac’s screen in a large window; the green button makes it full screen",
   "Permita o FleetNotch em Acessibilidade pra abrir grande": "Allow FleetNotch in Accessibility to open it large",
-  "Ações": "Actions"
+  "Ações": "Actions",
+  "Reiniciando · volta em 1 ou 2 minutos": "Restarting · back in 1 or 2 minutes",
+  "não reiniciou": "did not restart",
+  "Reiniciar Mac": "Restart Mac",
+  "com confirmação": "asks first",
+  "Reiniciar o Mac": "Restart the Mac",
+  "Reinicia {0} inteiro, como no menu Apple › Reiniciar. Os apps fecham e o que não estiver salvo pode se perder.": "Restarts all of {0}, like Apple menu › Restart. Apps quit and anything unsaved may be lost.",
+  "Vendo se este Mac já deixa…": "Checking whether this Mac allows it…",
+  "Falta liberar uma vez. O Terminal abre e pede a senha de administrador daquele Mac: ela é digitada lá, nunca passa pelo FleetNotch, e libera só o comando de reiniciar.": "It needs to be allowed once. Terminal opens and asks for that Mac’s administrator password: you type it there, it never goes through FleetNotch, and it only allows the restart command.",
+  "Verificar de novo": "Check again",
+  "Configurar…": "Set up…",
+  "Pedindo pra reiniciar…": "Asking it to restart…",
+  "Confirmar: reiniciar agora": "Confirm: restart now",
+  "falta liberar este Mac: use Configurar…": "this Mac isn’t allowed yet: use Set up…"
 }

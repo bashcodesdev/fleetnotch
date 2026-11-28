@@ -815,5 +815,18 @@
   "Acessar remoto": "Accès distant",
   "Abre a tela deste Mac numa janela grande; o botão verde põe em tela cheia": "Ouvre l’écran de ce Mac dans une grande fenêtre ; le bouton vert le met en plein écran",
   "Permita o FleetNotch em Acessibilidade pra abrir grande": "Autorisez FleetNotch dans Accessibilité pour l’ouvrir en grand",
-  "Ações": "Actions"
+  "Ações": "Actions",
+  "Reiniciando · volta em 1 ou 2 minutos": "Redémarrage · de retour dans 1 ou 2 minutes",
+  "não reiniciou": "n’a pas redémarré",
+  "Reiniciar Mac": "Redémarrer",
+  "com confirmação": "avec confirmation",
+  "Reiniciar o Mac": "Redémarrer le Mac",
+  "Reinicia {0} inteiro, como no menu Apple › Reiniciar. Os apps fecham e o que não estiver salvo pode se perder.": "Redémarre tout {0}, comme menu Pomme › Redémarrer. Les apps se ferment et ce qui n’est pas enregistré peut être perdu.",
+  "Vendo se este Mac já deixa…": "Vérification que ce Mac l’autorise…",
+  "Falta liberar uma vez. O Terminal abre e pede a senha de administrador daquele Mac: ela é digitada lá, nunca passa pelo FleetNotch, e libera só o comando de reiniciar.": "Il faut l’autoriser une fois. Terminal s’ouvre et demande le mot de passe administrateur de ce Mac : vous le tapez là, il ne passe jamais par FleetNotch, et il n’autorise que la commande de redémarrage.",
+  "Verificar de novo": "Vérifier à nouveau",
+  "Configurar…": "Configurer…",
+  "Pedindo pra reiniciar…": "Demande de redémarrage…",
+  "Confirmar: reiniciar agora": "Confirmer : redémarrer maintenant",
+  "falta liberar este Mac: use Configurar…": "ce Mac n’est pas encore autorisé : utilisez Configurer…"
 }

@@ -331,8 +331,16 @@ final class Acoes: ObservableObject {
     @Published var tamanhos: [String: Tamanhos] = [:]  // por Mac (nome no Tailscale)
     @Published var previas: [String: Previa] = [:]
     @Published var fases: [String: Fase] = [:]
+    @Published var podeReiniciar: [String: Bool] = [:]  // o Mac já deixa o FleetNotch reiniciá-lo (regra do sudoers)?
     @Published var avisos: [String: String] = [:]  // "<Mac>:<alvo>" → por que o acesso remoto não abriu (some em 8 s)
     private var pedidos: [String: Date] = [:]
+
+    func verReiniciar(_ ts: String) {
+        podeReiniciar[ts] = nil
+        rodar(["reiniciar-mac-pode", "--maquina", ts]) { [weak self] d in
+            self?.podeReiniciar[ts] = ((try? JSONSerialization.jsonObject(with: d)) as? [String: Any])?["pode"] as? Bool ?? false
+        }
+    }
 
     /// Tela, Terminal ou Arquivos daquele Mac, abertos neste. Se não abrir (serviço desligado lá, Mac offline), o motivo
     /// aparece embaixo do botão por alguns segundos em vez de falhar calado.
@@ -421,6 +429,7 @@ final class Acoes: ObservableObject {
                           + (erros > 0 ? " · " + (erros > 1 ? t("{0} arquivos não saíram", erros) : t("{0} arquivo não saiu", erros)) : ""))
         case "lixeira-esvaziar": return .feito(t("Lixeira vazia · liberou {0}", liberou))
         case "ejetar": return j["ok"] as? Bool == true ? .feito(t("Ejetado")) : .falhou(j["mensagem"] as? String ?? t("não ejetou"))
+        case "reiniciar-mac": return j["ok"] as? Bool == true ? .feito(t("Reiniciando · volta em 1 ou 2 minutos")) : .falhou(t("não reiniciou"))
         case "reiniciar": return j["ok"] as? Bool == true ? .feito(j["forcado"] as? Bool == true ? t("Reaberto (precisou forçar)") : t("Reaberto")) : .falhou(t("fechou, mas não reabriu"))
         default: return j["ok"] as? Bool == true ? .feito(t("Feito")) : .falhou(t("não deu"))
         }
@@ -2267,6 +2276,10 @@ struct BarraAcoes: View {
                     BotaoAcao(simbolo: "display", nome: t("Tela"), ativo: false, valor: t("ver a tela"), aviso: acoes.avisos[ts + ":tela"]) { acoes.abrirRemoto(ts, "tela") }
                     BotaoAcao(simbolo: "terminal", nome: "Terminal", ativo: false, valor: t("SSH neste Mac"), aviso: acoes.avisos[ts + ":terminal"]) { acoes.abrirRemoto(ts, "terminal") }
                     BotaoAcao(simbolo: "folder", nome: t("Arquivos"), ativo: false, valor: t("no Finder"), aviso: acoes.avisos[ts + ":arquivos"]) { acoes.abrirRemoto(ts, "arquivos") }
+                    BotaoAcao(simbolo: "restart", nome: t("Reiniciar Mac"), ativo: aberta == "reiniciarmac", valor: t("com confirmação")) {
+                        if aberta != "reiniciarmac" { acoes.verReiniciar(ts) }
+                        abrir("reiniciarmac")
+                    }
                 }
             }
         }
@@ -2348,6 +2361,7 @@ struct PainelAcao: View {
             case "cache": cache
             case "lixeira": lixeira
             case "discos": discos
+            case "reiniciarmac": reiniciarMac
             default: apps
             }
         }
@@ -2387,6 +2401,34 @@ struct PainelAcao: View {
             Text(e).font(.system(size: 12)).foregroundStyle(Paleta.ambar)
         } else {
             Carregando(texto: t("Medindo os caches deste Mac…"))
+        }
+    }
+
+    /// Reiniciar o Mac inteiro. Precisa de root: o "Configurar…" abre o Terminal pra pessoa liberar UMA vez, naquele Mac,
+    /// só o "shutdown -r now" (a senha é digitada lá, no Terminal). Depois, dois cliques reiniciam.
+    @ViewBuilder var reiniciarMac: some View {
+        let pode = acoes.podeReiniciar[ts], fase = acoes.fases[ts + ":reiniciarmac"]
+        Cabecalho(simbolo: "restart", titulo: t("Reiniciar o Mac"),
+                  texto: t("Reinicia {0} inteiro, como no menu Apple › Reiniciar. Os apps fecham e o que não estiver salvo pode se perder.", q.nome ?? ""))
+        if pode == nil {
+            Carregando(texto: t("Vendo se este Mac já deixa…"))
+        } else if pode == false {
+            Text(t("Falta liberar uma vez. O Terminal abre e pede a senha de administrador daquele Mac: ela é digitada lá, nunca passa pelo FleetNotch, e libera só o comando de reiniciar."))
+                .font(.system(size: 12)).foregroundStyle(Paleta.secundario).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Spacer(minLength: 8)
+                Botao(t("Cancelar"), fechar)
+                Botao(t("Verificar de novo")) { acoes.verReiniciar(ts) }
+                Botao(t("Configurar…")) { acoes.rodar(["reiniciar-mac-configurar", "--maquina", ts]) { _ in } }
+            }
+        } else {
+            Rodape(fase: fase, rodando: t("Pedindo pra reiniciar…"), deNovo: nil, fechar: fechar) {
+                Spacer(minLength: 8)
+                Botao(t("Cancelar"), fechar)
+                BotaoConfirma(titulo: t("Reiniciar"), confirmar: t("Confirmar: reiniciar agora")) {
+                    acoes.executar(ts + ":reiniciarmac", ["reiniciar-mac", "--maquina", ts])
+                }
+            }
         }
     }
 

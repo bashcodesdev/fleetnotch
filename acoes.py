@@ -14,7 +14,7 @@ Segurança (nada aqui pede sudo nem mexe em configuração):
 - Cache de app aberto é pulado (o app pode estar usando).
 - Tudo que apaga vai pro ~/Library/Logs/fleetnotch/acoes.log do Mac onde foi apagado (e um resumo no do Mac do app).
 - A UI só chama "limpar"/"esvaziar"/"ejetar"/"reiniciar" depois da prévia e do 2º clique."""
-import json, os, plistlib, re, shutil, socket, subprocess, sys, time
+import json, os, plistlib, re, shutil, socket, subprocess, sys, time, urllib.parse
 
 try:
     from comum import t
@@ -513,6 +513,14 @@ def controlador(acao, a):
                 return {'erro': t('Compartilhamento de Arquivos desligado lá') if porta == 445 else t('Compartilhamento de Tela desligado lá'),
                         'maquina': nome}
             bundle = None
+            if a['alvo'] == 'tela' and (senha := comum.segredo('tela:' + a['maquina'])):
+                # senha de tela (VNC) guardada nos Ajustes: entra direto, sem a janela de login. Quem abre é o APP (pelo
+                # NSWorkspace), não um "open" daqui: a senha nunca fica na linha de comando de processo nenhum.
+                app = (coleta.CFG.get('aparencia') or {}).get('appTela') or 'compartilhamento'
+                bundle = 'com.p5sys.jump.mac.viewer' if app == 'jump' else 'com.apple.ScreenSharing'
+                hostport = f'[{ip}]' if ':' in ip else ip
+                return {'ok': True, 'maquina': nome, 'ip': ip, 'app': bundle, 'host': a['maquina'],
+                        'url': f"vnc://:{urllib.parse.quote(senha, safe='')}@{hostport}"}
             if a['alvo'] == 'arquivos':
                 cmd = ['open', f'smb://{alvo}']
             else:

@@ -355,6 +355,14 @@ final class Acoes: ObservableObject {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) { if self?.avisos[k] == e { self?.avisos[k] = nil } }
                 return
             }
+            // com a senha de tela guardada, o acoes.py devolve o vnc:// com ela e quem abre é o app (fora de qualquer linha
+            // de comando), forçado no app de tela escolhido
+            if let u = (r["url"] as? String).flatMap(URL.init(string:)), let b = r["app"] as? String,
+               let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: b) {
+                NSWorkspace.shared.open([u], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, erro in
+                    if erro != nil { DispatchQueue.main.async { self?.avisos[k] = t("não abriu: {0}", b) } }
+                }
+            }
             // a tela abriu: espera a janela da sessão (depois do login) e estica no espaço visível da tela
             if alvo == "tela", let b = r["app"] as? String {
                 let chaves = [r["ip"], r["host"], r["maquina"]].compactMap { $0 as? String }.filter { !$0.isEmpty }

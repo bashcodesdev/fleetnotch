@@ -828,5 +828,9 @@
   "Configurar…": "Set up…",
   "Pedindo pra reiniciar…": "Asking it to restart…",
   "Confirmar: reiniciar agora": "Confirm: restart now",
-  "falta liberar este Mac: use Configurar…": "this Mac isn’t allowed yet: use Set up…"
+  "falta liberar este Mac: use Configurar…": "this Mac isn’t allowed yet: use Set up…",
+  "Senha de tela (VNC)": "Screen password (VNC)",
+  "até 8 caracteres": "up to 8 characters",
+  "Acesso remoto direto": "Direct remote access",
+  "Com ela, \"Acessar remoto\" abre a tela sem pedir login. No outro Mac: Ajustes do Sistema › Geral › Compartilhamento › Compartilhamento de Tela › ⓘ › ligue \"Visualizadores VNC podem controlar a tela com senha\" e defina a mesma senha (sem acento; só os 8 primeiros caracteres valem). Fica guardada nas Chaves deste Mac.": "With it, \"Remote access\" opens the screen without a login prompt. On the other Mac: System Settings › General › Sharing › Screen Sharing › ⓘ › turn on \"VNC viewers may control screen with password\" and set the same password (no accents; only the first 8 characters count). It is stored in this Mac’s Keychain."
 }

@@ -531,6 +531,15 @@ struct AbaMacs: View {
                     Text(t("Os outros Macs são lidos por SSH, com chave (sem senha) e sem instalar nada neles. No Mac de destino: Ajustes do Sistema › Geral › Compartilhamento › Login Remoto."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                if !m.host.isEmpty && !["local", "localhost"].contains(m.host) {
+                    Section {
+                        // a senha VNC daquele Mac (só pra tela, nunca a da conta), no Keychain: o "Acessar remoto" entra direto
+                        CampoSegredo(conta: "tela:" + m.host, titulo: t("Senha de tela (VNC)"), dica: t("até 8 caracteres"), a: a)
+                    } header: { Text(t("Acesso remoto direto")) } footer: {
+                        Text(t("Com ela, \"Acessar remoto\" abre a tela sem pedir login. No outro Mac: Ajustes do Sistema › Geral › Compartilhamento › Compartilhamento de Tela › ⓘ › ligue \"Visualizadores VNC podem controlar a tela com senha\" e defina a mesma senha (sem acento; só os 8 primeiros caracteres valem). Fica guardada nas Chaves deste Mac."))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             }.formStyle(.grouped)
         }, mais: {
             Menu {

@@ -3630,9 +3630,8 @@ final class Ilha {
         // logo depois do último ícone da Dock (lixeira) quando a Acessibilidade diz onde ele fica; senão colado na borda
         var dx: CGFloat = direita > 0 ? 12 + direita : 2, dy: CGFloat = dock > 0 ? max(((dock - lado) / 2).rounded(), 2) : 12
         var sobra: CGFloat = 0  // quanto a sombra pode passar da borda direita
-        if direita == 0, dock > 0, let r = Ilha.filaDock(tela) {  // depois da lixeira, centrado na altura do fundo da Dock
+        if direita == 0, dock > 0, let r = Ilha.filaDock(tela) {  // depois da lixeira; na altura, centrado na faixa da Dock
             dx = max(f.maxX - (r.maxX + 2) - lado, -4); sobra = 4
-            dy = max((r.midY - lado / 2 - f.minY).rounded(), 0)
         }
         if let p = UserDefaults.standard.array(forKey: "botaoCanto") as? [Double], p.count == 2 { dx = p[0]; dy = p[1]; sobra = 0 }
         let x = min(max(f.maxX - dx - lado, f.minX), f.maxX - lado + sobra), y = min(max(f.minY + dy, f.minY), f.maxY - lado)

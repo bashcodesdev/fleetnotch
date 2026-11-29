@@ -49,6 +49,11 @@ cp coleta.py comum.py agentes.py caixas.py ajustes.py pergunta.py demo.py acoes.
 # idiomas: as tabelas (o app e o Python leem as mesmas) e um .lproj por idioma, que faz o macOS listar o app em
 # Ajustes do Sistema › Geral › Idioma e Região › Aplicativos; o pedido de Localização sai traduzido de cada tabela
 cp -R i18n "$APP/Contents/Resources/"
+# ícone (Dock, tela de Apps, Finder): desenhado pelo icone.swift na hora, sem binário no repositório; se falhar, segue sem
+TMPI="$(mktemp -d)"
+if swiftc -O icone.swift -o "$TMPI/icone" 2>/dev/null && "$TMPI/icone" "$TMPI/FleetNotch.iconset" && \
+   iconutil -c icns "$TMPI/FleetNotch.iconset" -o "$APP/Contents/Resources/FleetNotch.icns"; then :; else echo "(sem ícone / no icon)"; fi
+rm -rf "$TMPI"
 /usr/bin/python3 - "$APP/Contents/Resources" <<'PY'
 import json, os, sys
 res = sys.argv[1]
@@ -67,6 +72,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleName</key><string>FleetNotch</string>
   <key>CFBundleExecutable</key><string>FleetNotch</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>FleetNotch</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>

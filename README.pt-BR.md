@@ -127,6 +127,8 @@ abre pra cima a partir dele; o topo da tela fica livre. O botão é um pouco mai
 por vez a cada 5 s; o aro acende âmbar/vermelho quando algo pede atenção. Com ele, o item da barra de menus sai (no automático;
 Ajustes › Aparência › Na barra de menus traz de volta). Com a permissão de Acessibilidade, fica logo depois da lixeira sem cobrir a Dock (e acompanha quando a Dock muda). Clique abre, mouse parado mostra a legenda, botão direito abre os Ajustes, e dá pra arrastar pra qualquer lugar
 (botão direito › *Pôr o botão de volta no canto* volta ao padrão). `./install.sh --topo` volta pro notch.
+O FleetNotch tem ícone e aparece na tela de Apps: clicar nele (com o app rodando) abre o painel. Pra ter Ajustes… no botão
+direito, ligue Ajustes › Aparência › **Ícone na Dock** (a tela de Apps não mostra menu de botão direito; o botão do canto mostra).
 
 **Fala português, English, español e français.** Segue o idioma do Mac, aparece em Ajustes do Sistema › Geral › Idioma e
 Região › Aplicativos pra escolher só pra ele, e Ajustes › Geral › Idioma troca na hora.

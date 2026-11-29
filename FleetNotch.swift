@@ -3097,6 +3097,7 @@ extension NotchView: Acionador {}
 final class BotaoView: NSView, Acionador {
     var clique: () -> Void = {}
     var passou: (Bool) -> Void = { _ in }
+    var abrirPainel: () -> Void = {}
     var comecou: () -> Void = {}   // começou a arrastar: a gaveta fecha
     var soltou: () -> Void = {}    // soltou num lugar novo: a ilha guarda o lugar e reposiciona a gaveta
     private let fundo = CAShapeLayer(), aro = CAShapeLayer(), alerta = CAShapeLayer()
@@ -3274,6 +3275,8 @@ final class BotaoView: NSView, Acionador {
         for (titulo, acao) in [(t("Ajustes…"), #selector(menuAjustes)), (t("Assistente de configuração…"), #selector(menuAssistente))] {
             m.addItem(withTitle: titulo, action: acao, keyEquivalent: "").target = self
         }
+        m.insertItem(withTitle: t("Abrir o painel"), action: #selector(menuAbrir), keyEquivalent: "", at: 0).target = self
+        m.insertItem(.separator(), at: 1)
         m.addItem(withTitle: t("Pôr o botão de volta no canto"), action: #selector(menuCanto), keyEquivalent: "").target = self
         m.addItem(.separator())
         m.addItem(withTitle: t("Sair"), action: #selector(menuSair), keyEquivalent: "").target = self
@@ -3283,6 +3286,7 @@ final class BotaoView: NSView, Acionador {
     @objc private func menuAssistente() {
         DistributedNotificationCenter.default().postNotificationName(.init(ID + ".assistente"), object: nil, userInfo: nil, deliverImmediately: true)
     }
+    @objc private func menuAbrir() { abrirPainel() }
     @objc private func menuCanto() {
         UserDefaults.standard.removeObject(forKey: "botaoCanto")
         NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
@@ -3535,6 +3539,7 @@ final class Ilha {
                 }
             }
             b.comecou = { [weak self] in self?.mudar(false); self?.esconderLegenda() }
+            b.abrirPainel = { [weak self] in if let s = self, !s.estado.aberta { s.mudar(true) } }
             b.soltou = { [weak self] in self?.guardarLugar() }
         }
         nv.clique = { [weak self] in self.map { $0.mudar(!$0.estado.aberta) } }
@@ -3860,6 +3865,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             s.aplicarCores()
             s.montarIlhas()
             s.ligarAtalho()
+            s.aplicarDock()
         },
                // o gosto vale na hora (sem esperar a gravação): a ilha, o notch e o painel redesenham com o estilo novo
                cfg.$c.removeDuplicates().sink { [weak self] c in
@@ -3878,6 +3884,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         montarIlhas()
         ligarAtalho()
+        aplicarDock()
         itemBarra = ItemBarra(app: self)
         if !cfg.existe {
             abrirAssistente()
@@ -3948,6 +3955,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         x.modulos.copiados = false; x.modulos.ordem = []; x.modulos.acoes = true; x.modulos.pergunta = true
         x.aparelhos = [:]
         return x
+    }
+
+    /// Ícone na Dock (Ajustes › Aparência › Ícone na Dock): o app vira "regular" só enquanto a opção está ligada.
+    func aplicarDock() {
+        let p: NSApplication.ActivationPolicy = cfg.c.aparencia.dock ? .regular : .accessory
+        if NSApp.activationPolicy() != p { NSApp.setActivationPolicy(p) }
+    }
+
+    /// Clicou no FleetNotch (tela de Apps, Finder, Spotlight ou ícone da Dock) com ele já rodando: abre o painel.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        abrirPainel()
+        return false
+    }
+    @objc func abrirPainel() {
+        if let i = ilhas.first { if !i.estado.aberta { i.mudar(true) } } else { itemBarra?.abrir() }
+    }
+    @objc func menuAjustesDock() { abrirAjustesGlobal() }
+    @objc func menuAssistenteDock() { abrirAssistente() }
+
+    /// Botão direito no ícone da Dock (o "Sair" o macOS põe sozinho).
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let m = NSMenu()
+        for (titulo, acao) in [(t("Abrir o painel"), #selector(abrirPainel)), (t("Ajustes…"), #selector(menuAjustesDock)),
+                               (t("Assistente de configuração…"), #selector(menuAssistenteDock))] {
+            m.addItem(withTitle: titulo, action: acao, keyEquivalent: "").target = self
+        }
+        return m
     }
 
     /// Abre a ilha (da barra de menus): numa página ("mac:<nome>", "conta:<id>"…) ou na frota.

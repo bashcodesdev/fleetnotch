@@ -833,5 +833,8 @@
   "até 8 caracteres": "hasta 8 caracteres",
   "Acesso remoto direto": "Acceso remoto directo",
   "Com ela, \"Acessar remoto\" abre a tela sem pedir login. No outro Mac: Ajustes do Sistema › Geral › Compartilhamento › Compartilhamento de Tela › ⓘ › ligue \"Visualizadores VNC podem controlar a tela com senha\" e defina a mesma senha (sem acento; só os 8 primeiros caracteres valem). Fica guardada nas Chaves deste Mac.": "Con ella, \"Acceso remoto\" abre la pantalla sin pedir inicio de sesión. En el otro Mac: Ajustes del Sistema › General › Compartir › Compartir pantalla › ⓘ › activa \"Los visualizadores VNC pueden controlar la pantalla con contraseña\" y define la misma contraseña (sin acentos; solo cuentan los 8 primeros caracteres). Se guarda en el llavero de este Mac.",
-  "No automático, com o botão no canto, o item sai da barra de menus: o botão já mostra CPU, GPU e RAM. Os Ajustes abrem com o botão direito nele.": "En automático, con el botón en la esquina, el ítem sale de la barra de menús: el botón ya muestra CPU, GPU y RAM. Los Ajustes se abren con clic derecho en él."
+  "No automático, com o botão no canto, o item sai da barra de menus: o botão já mostra CPU, GPU e RAM. Os Ajustes abrem com o botão direito nele.": "En automático, con el botón en la esquina, el ítem sale de la barra de menús: el botón ya muestra CPU, GPU y RAM. Los Ajustes se abren con clic derecho en él.",
+  "Ícone na Dock": "Icono en el Dock",
+  "Abrir o painel": "Abrir el panel",
+  "Com o ícone na Dock, clicar nele abre o painel e o botão direito tem Ajustes…. Na tela de Apps, o FleetNotch também abre o painel com um clique (lá o macOS não mostra menu de botão direito).": "Con el icono en el Dock, al hacer clic se abre el panel y el clic derecho tiene Ajustes…. En la pantalla de Apps, FleetNotch también abre el panel con un clic (allí macOS no muestra menú de clic derecho)."
 }

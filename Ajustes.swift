@@ -76,6 +76,9 @@ struct CAparencia: Codable, Equatable {
     /// Botão "Tela" da página do Mac: "compartilhamento" (Compartilhamento de Tela da Apple) ou "jump" (Jump Desktop).
     /// Lido pelo acoes.py na hora do clique (vnc://<ip da Tailscale>, aberto à força no app escolhido).
     var appTela = "compartilhamento"
+    /// Ícone do FleetNotch na Dock enquanto ele roda: clique abre o painel; botão direito tem Ajustes… (o menu da Dock é o
+    /// único lugar do sistema que aceita um menu do app; a tela de Apps só abre). Desligado: o app vive só no botão/notch.
+    var dock = false
     var limites: [String: [Int]] = ["cpu": [60, 85], "gpu": [60, 85], "ram": [80, 92], "temp": [85, 95], "disco": [10, 5], "ia": [80, 95]]
 }
 struct Config: Codable, Equatable {
@@ -390,6 +393,12 @@ struct AbaAparencia: View {
                 }
             } header: { Text(t("Ilha")) } footer: {
                 Text(t("O botão fica no canto de baixo, à direita da Dock, e abre a mesma gaveta pra cima: o topo fica livre pra outro app de notch. Arraste o botão pra onde quiser."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle(t("Ícone na Dock"), isOn: $store.c.aparencia.dock)
+            } footer: {
+                Text(t("Com o ícone na Dock, clicar nele abre o painel e o botão direito tem Ajustes…. Na tela de Apps, o FleetNotch também abre o painel com um clique (lá o macOS não mostra menu de botão direito)."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section(t("Cores de alerta")) {

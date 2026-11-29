@@ -62,6 +62,7 @@ edit it by hand. **No secrets here**: keys and passwords live in the Keychain (s
 | `visual.estilo` | the ring style: per ring `cor`, optional gradient end `cor2`, `espessura` (×), `trilho` (track opacity), `brilho` (glow 0–1), `redonda`; `contas`: `neutro`, `marca` (each AI's brand color) or `destaque` |
 | `visual.atalhoTecla` | `ctrl-opt-space`, `opt-space`, `shift-cmd-space`, `ctrl-opt-f`, `opt-cmd-n`; `atalhoAcao`: `pergunta` or `gaveta` |
 | `aparencia.posicao` | `topo` (the island in the notch, top center) or `canto` (a floating button in the bottom-right corner, right of the Dock, that opens the same drawer upward). Missing key: this Mac's default, set by `./install.sh --canto` / `--topo` |
+| `aparencia.dock` | `true`: FleetNotch shows a Dock icon while it runs (click opens the panel; right-click has *Open the panel*, *Settings…*, *Setup assistant…*). Default `false` |
 | `visual.copiados` | clipboard history (module `modulos.copiados`, off by default): `limite` items, `expira` seconds, `excluidos` bundle ids |
 | `precos` | USD per million tokens by model-id prefix (longest wins); empty = the built-in table in `modelos.py` |
 

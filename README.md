@@ -129,6 +129,8 @@ center, CPU, GPU and RAM, one at a time every 5 s; its rim turns amber/red when 
 goes away (on automatic; Settings › Appearance › In the Menu Bar brings it back). With Accessibility permission it sits right after
 the Trash without covering the Dock. Click to open, hover for the legend, right-click for Settings, drag it anywhere (right-click ›
 *Put the button back in the corner* resets it). `./install.sh --topo` goes back to the notch.
+FleetNotch has an icon and shows up in the Apps screen: clicking it (while it runs) opens the panel. For Settings… on right-click,
+turn on Settings › Appearance › **Icon in the Dock** (the Apps screen shows no right-click menu; the corner button does).
 
 **Speaks English, Português, Español and Français.** It follows your Mac's language, shows up in System Settings › General ›
 Language & Region › Applications for a per-app choice, and Settings › General › Language switches it live.

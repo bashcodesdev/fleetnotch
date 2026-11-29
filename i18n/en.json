@@ -600,7 +600,6 @@
   "sem acesso ao docker": "no access to Docker",
   "sem dado recente": "no recent data",
   "falta o statusline (ver README)": "statusline missing (see README)",
-  "janelas zeradas": "windows reset",
   "semana": "week",
   "NO LIMITE": "AT LIMIT",
   "reseta {0} {1}": "resets {0} {1}",
@@ -836,5 +835,9 @@
   "No automático, com o botão no canto, o item sai da barra de menus: o botão já mostra CPU, GPU e RAM. Os Ajustes abrem com o botão direito nele.": "On automatic, with the corner button, the item leaves the menu bar: the button already shows CPU, GPU and RAM. Right-click it for Settings.",
   "Ícone na Dock": "Icon in the Dock",
   "Abrir o painel": "Open the panel",
-  "Com o ícone na Dock, clicar nele abre o painel e o botão direito tem Ajustes…. Na tela de Apps, o FleetNotch também abre o painel com um clique (lá o macOS não mostra menu de botão direito).": "With the Dock icon, clicking it opens the panel and right-clicking it has Settings…. In the Apps screen, FleetNotch also opens the panel with one click (macOS shows no right-click menu there)."
+  "Com o ícone na Dock, clicar nele abre o painel e o botão direito tem Ajustes…. Na tela de Apps, o FleetNotch também abre o painel com um clique (lá o macOS não mostra menu de botão direito).": "With the Dock icon, clicking it opens the panel and right-clicking it has Settings…. In the Apps screen, FleetNotch also opens the panel with one click (macOS shows no right-click menu there).",
+  "ainda sem leitura": "no reading yet",
+  "o % chega quando você usa o claude no Terminal": "the % arrives when you use claude in Terminal",
+  "janela renovou": "window renewed",
+  "última leitura há {0}": "last reading {0} ago"
 }

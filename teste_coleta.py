@@ -39,11 +39,17 @@ assert statusline.linha(sl) == 'Opus · 5h 23%' and statusline.linha({}) == 'Cla
 c = coleta.conta({'nome': 'X', 'fonte': 'claude-perfil', 'perfil': ''}, agora)  # janela de 2033 lida do arquivo
 assert c['pct'] == 23 and c['janela'] == '5h', c
 os.remove(coleta.CLAUDE_RL)
+coleta.CLAUDE_SETTINGS = os.path.join(os.path.dirname(coleta.CLAUDE_RL), 'settings.json')
 assert coleta.conta({'nome': 'X', 'fonte': 'claude-perfil', 'perfil': ''}, agora)['card'] == ['sem dado recente', 'falta o statusline (ver README)']
+open(coleta.CLAUDE_SETTINGS, 'w').write('{"statusLine": {"type": "command", "command": "~/.claude/fleetnotch-statusline.py"}}')
+assert coleta.conta({'nome': 'X', 'fonte': 'claude-perfil', 'perfil': ''}, agora)['card'] == ['ainda sem leitura', 'o % chega quando você usa o claude no Terminal']
 print('ok statusline')
 coleta.janela_claude = lambda perfil:(agora - 600, {'five_hour': (40, agora - 1), 'seven_day': (99, agora + 3600)})
 c = coleta.conta({'nome': 'X', 'ferramenta': 'Claude', 'uso': {'fonte': 'claude-perfil', 'perfil': 'p'}, 'app': ['/nao/existe.app']}, agora)
 assert (c['pct'], c['nivel']) == (99, 2) and c['card'][0] == 'semana 99%' and c['card'][2] == 'visto há 10min', c  # 5h já resetou: some
+coleta.janela_claude = lambda perfil: (agora - 7200, {'five_hour': (40, agora - 1)})
+assert coleta.conta({'nome': 'X', 'fonte': 'claude-perfil', 'perfil': ''}, agora)['card'] == ['janela renovou', 'última leitura há 2h 0min'], \
+    coleta.conta({'nome': 'X', 'fonte': 'claude-perfil', 'perfil': ''}, agora)
 print('ok conta')
 from coleta import alerta
 assert alerta(base) is None

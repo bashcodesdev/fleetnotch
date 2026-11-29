@@ -283,6 +283,19 @@ DIAS = [t('dia|seg'), t('dia|ter'), t('dia|qua'), t('dia|qui'), t('dia|sex'), t(
 MODELOS = {}  # último hw.model visto de cada máquina (pra miniatura de quem ficou offline)
 
 
+CLAUDE_SETTINGS = os.path.join(os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude'), 'settings.json')
+
+
+def statusline_ligado():
+    """O statusline do FleetNotch está no settings.json do Claude Code? (Ele só roda no `claude` do Terminal: o app Claude
+    e o T3 Code não desenham statusline, então sem uso no Terminal o % não chega.)"""
+    try:
+        cmd = (json.load(open(CLAUDE_SETTINGS)).get('statusLine') or {}).get('command') or ''
+    except (OSError, ValueError, AttributeError):
+        return False
+    return 'fleetnotch-statusline' in str(cmd)
+
+
 def janela_claude(perfil):
     """Lê o cache de rate limit que o statusline.py grava (só %, reset; sem credencial): no ~/.claude, ou no perfil do Orca."""
     try:
@@ -341,8 +354,14 @@ def conta(c, agora=None):
         return dict(marca, pct=0, nivel=-1, card=[t('sem dado de uso')], semFonte=True)
     jan = {k: v for k, v in jan.items() if v[1] > agora}  # janela que já resetou não vale mais
     if not jan:
-        falta = [t('falta o statusline (ver README)')] if visto is None and fonte == 'claude-perfil' else []
-        return dict(marca, pct=0, nivel=-1, card=[t('sem dado recente') if visto is None else t('janelas zeradas')] + falta)
+        if visto is None and fonte == 'claude-perfil':
+            card = [t('ainda sem leitura'), t('o % chega quando você usa o claude no Terminal')] if statusline_ligado() \
+                else [t('sem dado recente'), t('falta o statusline (ver README)')]
+        elif visto is None:
+            card = [t('sem dado recente')]
+        else:  # a janela renovou depois da última leitura: o uso de agora não se sabe até a próxima
+            card = [t('janela renovou'), t('última leitura há {0}', dur(int(agora - visto)))]
+        return dict(marca, pct=0, nivel=-1, card=card)
     k, (p, reset) = max(jan.items(), key=lambda kv: kv[1][0])
     nv = 2 if p >= LIM['ia'][1] else 1 if p >= LIM['ia'][0] else 0
     nome = {'five_hour': '5h', 'seven_day': 'semana'}  # janela: código que o app compara ("5h"); na tela vai rotulo

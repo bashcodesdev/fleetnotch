@@ -600,7 +600,6 @@
   "sem acesso ao docker": "pas d’accès à docker",
   "sem dado recente": "aucune donnée récente",
   "falta o statusline (ver README)": "statusline manquante (voir README)",
-  "janelas zeradas": "fenêtres remises à zéro",
   "semana": "semaine",
   "NO LIMITE": "LIMITE ATTEINTE",
   "reseta {0} {1}": "réinit. {0} {1}",
@@ -836,5 +835,9 @@
   "No automático, com o botão no canto, o item sai da barra de menus: o botão já mostra CPU, GPU e RAM. Os Ajustes abrem com o botão direito nele.": "En automatique, avec le bouton dans le coin, l’élément quitte la barre des menus : le bouton affiche déjà CPU, GPU et RAM. Clic droit dessus pour les Réglages.",
   "Ícone na Dock": "Icône dans le Dock",
   "Abrir o painel": "Ouvrir le panneau",
-  "Com o ícone na Dock, clicar nele abre o painel e o botão direito tem Ajustes…. Na tela de Apps, o FleetNotch também abre o painel com um clique (lá o macOS não mostra menu de botão direito).": "Avec l’icône dans le Dock, un clic ouvre le panneau et le clic droit propose Réglages…. Dans l’écran Apps, FleetNotch ouvre aussi le panneau d’un clic (macOS n’y affiche pas de menu contextuel)."
+  "Com o ícone na Dock, clicar nele abre o painel e o botão direito tem Ajustes…. Na tela de Apps, o FleetNotch também abre o painel com um clique (lá o macOS não mostra menu de botão direito).": "Avec l’icône dans le Dock, un clic ouvre le panneau et le clic droit propose Réglages…. Dans l’écran Apps, FleetNotch ouvre aussi le panneau d’un clic (macOS n’y affiche pas de menu contextuel).",
+  "ainda sem leitura": "pas encore de mesure",
+  "o % chega quando você usa o claude no Terminal": "le % arrive quand vous utilisez claude dans le Terminal",
+  "janela renovou": "fenêtre renouvelée",
+  "última leitura há {0}": "dernière mesure il y a {0}"
 }

@@ -3091,8 +3091,9 @@ extension NotchView: Acionador {}
 
 /// Modo botão (Ajustes › Aparência › Ilha › Onde): um botão redondo e preto, flutuando no canto de baixo à direita da
 /// Dock, pra quem já tem outro app morando no notch. Faz o papel do notch: clique abre a gaveta, mouse parado mostra a
-/// legenda, botão direito (ou Control-clique) abre o menu. Dentro, os três anéis do Mac (este, ou o primeiro que
-/// responde) no estilo escolhido; o aro de fora acende âmbar/vermelho quando alguma coisa pede atenção. Arrastar muda o
+/// legenda, botão direito (ou Control-clique) abre o menu. Dentro, um anel e um número por vez, trocando a cada 5 s: CPU,
+/// GPU e RAM do Mac (este, ou o primeiro que responde) e o uso do Claude e do Codex, com o ícone do app no lugar do nome;
+/// o aro de fora acende âmbar/vermelho quando alguma coisa pede atenção. Arrastar muda o
 /// botão de lugar, e o lugar fica guardado (UserDefaults "botaoCanto"). Core Animation puro, como o notch.
 final class BotaoView: NSView, Acionador {
     var clique: () -> Void = {}
@@ -3100,17 +3101,17 @@ final class BotaoView: NSView, Acionador {
     var abrirPainel: () -> Void = {}
     var comecou: () -> Void = {}   // começou a arrastar: a gaveta fecha
     var soltou: () -> Void = {}    // soltou num lugar novo: a ilha guarda o lugar e reposiciona a gaveta
-    private let fundo = CAShapeLayer(), aro = CAShapeLayer(), alerta = CAShapeLayer()
-    private var aneis: [(trilho: CAShapeLayer, arco: CAShapeLayer)] = []
+    private let fundo = CAShapeLayer(), aro = CAShapeLayer()
+    // um anel só, junto da borda: mostra o medidor da vez (CPU → GPU → RAM → Claude → Codex), na cor dele
+    private let trilho = CAShapeLayer(), arco = CAShapeLayer()
     private var inicio: NSPoint?, origem: NSPoint?, arrastando = false
-    // o centro: um medidor por vez (CPU 14% → GPU 8% → RAM 67%), trocando a cada 5 s, na cor do anel dele
-    private let centro = CALayer(), rotulo = CATextLayer(), numero = CATextLayer()
-    private var leituras: [(nome: String, texto: String, cor: NSColor)] = []
+    // o centro: o nome (ou o ícone do app, nas contas de IA) pequeno em cima e o número grande embaixo
+    private let centro = CALayer(), rotulo = CATextLayer(), numero = CATextLayer(), icone = CALayer()
+    private struct Leitura { let nome: String; let texto: String; let cor: NSColor; let fracao: CGFloat; let icone: NSImage?; let nivel: Int }
+    private var leituras: [Leitura] = []
     private var vez = 0
     private var relogio: Timer?
-    // selos das contas de IA: Claude no alto à direita (no lugar do ponto de alerta), Codex embaixo; ícone do app + % de uso
-    private let seloClaude = CALayer(), seloCodex = CALayer()
-    private var k: CGFloat = 1
+    private var icones: [String: NSImage] = [:]
 
     init(tamanho: CGSize) {
         super.init(frame: NSRect(origin: .zero, size: tamanho))
@@ -3131,59 +3132,39 @@ final class BotaoView: NSView, Acionador {
         layer?.addSublayer(aro)
         let c = CGPoint(x: bounds.midX, y: bounds.midY)
         let raio = bounds.width / 2 - 4, k = raio / 27  // k = 1 num círculo de 54 pt
-        self.k = k
-        for i in 0..<3 {  // três anéis concêntricos junto da borda, de fora pra dentro, começando ao meio-dia no sentido horário
-            let r = raio - 3.5 * k - CGFloat(i) * 3.1 * k
-            let caminho = CGMutablePath()
-            caminho.addArc(center: c, radius: r, startAngle: .pi / 2, endAngle: .pi / 2 - 2 * .pi, clockwise: true)
-            let trilho = CAShapeLayer(), arco = CAShapeLayer()
-            for l in [trilho, arco] { l.path = caminho; l.fillColor = nil; l.lineWidth = 2.3 * k; layer?.addSublayer(l) }
-            arco.lineCap = .round
-            arco.strokeEnd = 0
-            aneis.append((trilho, arco))
-        }
-        // o miolo livre dentro do anel de dentro: rótulo pequeno em cima, número grande embaixo
-        let miolo = (raio - 3.5 * k - 2 * 3.1 * k - 1.15 * k - 1) * 2
+        let r = raio - 4.2 * k, linha = 3.3 * k
+        let caminho = CGMutablePath()  // começa ao meio-dia, no sentido horário
+        caminho.addArc(center: c, radius: r, startAngle: .pi / 2, endAngle: .pi / 2 - 2 * .pi, clockwise: true)
+        for l in [trilho, arco] { l.path = caminho; l.fillColor = nil; l.lineWidth = linha; l.isHidden = true; layer?.addSublayer(l) }
+        arco.lineCap = .round
+        arco.strokeEnd = 0
+        // o miolo livre dentro do anel
+        let miolo = (r - linha / 2 - 1.2 * k) * 2
         centro.frame = CGRect(x: c.x - miolo / 2, y: c.y - miolo / 2, width: miolo, height: miolo)
         let escala = NSScreen.main?.backingScaleFactor ?? 2
-        // o número cabe com folga no miolo mesmo no pior caso ("100%"): a fonte encolhe até a largura dar 78% do miolo
-        var tamNum = 12 * k
-        while tamNum > 7, NSAttributedString(string: "100%", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: tamNum, weight: .bold)]).size().width > miolo * 0.78 {
+        // o número cabe com folga mesmo no pior caso ("100%"): a fonte encolhe até a largura dar 90% do miolo
+        var tamNum = 15 * k
+        while tamNum > 8, NSAttributedString(string: "100%", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: tamNum, weight: .bold)]).size().width > miolo * 0.9 {
             tamNum -= 0.25
         }
-        for (l, tam, peso, y) in [(rotulo, 7 * k, NSFont.Weight.semibold, miolo / 2 + 1 * k), (numero, tamNum, NSFont.Weight.bold, miolo / 2 - tamNum * 1.08)] {
-            l.font = NSFont.systemFont(ofSize: tam, weight: peso)
+        let tamRot = 6.8 * k, yRot = miolo / 2 + tamNum * 0.55, yNum = miolo / 2 - tamNum * 0.3
+        for (l, tam, y) in [(rotulo, tamRot, yRot), (numero, tamNum, yNum)] {
             l.fontSize = tam
             l.alignmentMode = .center
             l.contentsScale = escala
-            l.frame = CGRect(x: 0, y: y, width: miolo, height: tam * 1.25)
+            l.frame = CGRect(x: 0, y: (y - tam * 0.625).rounded(), width: miolo, height: tam * 1.25)
             centro.addSublayer(l)
         }
+        rotulo.font = NSFont.systemFont(ofSize: tamRot, weight: .semibold)
+        rotulo.foregroundColor = NSColor.white.withAlphaComponent(0.6).cgColor
         numero.font = NSFont.monospacedDigitSystemFont(ofSize: tamNum, weight: .bold)
+        let lado = (9.5 * k).rounded()
+        icone.frame = CGRect(x: ((miolo - lado) / 2).rounded(), y: (yRot + 0.6 * k - lado / 2).rounded(), width: lado, height: lado)
+        icone.contentsGravity = .resizeAspect
+        icone.contentsScale = escala
+        centro.addSublayer(icone)
         centro.isHidden = true
         layer?.addSublayer(centro)
-        let ponto = 9 * k
-        alerta.path = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: ponto, height: ponto), transform: nil)
-        alerta.frame = CGRect(x: bounds.maxX - 5 - ponto, y: bounds.maxY - 5 - ponto, width: ponto, height: ponto)
-        alerta.strokeColor = NSColor.black.cgColor
-        alerta.lineWidth = 1.5
-        alerta.isHidden = true
-        layer?.addSublayer(alerta)
-        for selo in [seloClaude, seloCodex] {
-            selo.backgroundColor = NSColor.black.cgColor
-            selo.borderColor = NSColor.white.withAlphaComponent(0.22).cgColor
-            selo.borderWidth = 1
-            selo.isHidden = true
-            let icone = CALayer(), txt = CATextLayer()
-            icone.contentsGravity = .resizeAspect
-            txt.font = NSFont.monospacedDigitSystemFont(ofSize: 8 * k, weight: .bold)
-            txt.fontSize = 8 * k
-            txt.contentsScale = escala
-            txt.alignmentMode = .left
-            selo.addSublayer(icone)
-            selo.addSublayer(txt)
-            layer?.addSublayer(selo)
-        }
         toolTip = nil
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
@@ -3193,9 +3174,10 @@ final class BotaoView: NSView, Acionador {
     required init?(coder: NSCoder) { fatalError() }
     deinit { relogio?.invalidate() }
 
-    /// Passa pro próximo medidor do centro, com um esmaecer curto (sem animação com "Reduzir movimento").
+    /// Passa pro próximo medidor: o centro esmaece e o anel corre até o valor e a cor do novo (sem animação com
+    /// "Reduzir movimento").
     private func proximo() {
-        guard !leituras.isEmpty, !centro.isHidden else { return }
+        guard leituras.count > 1, !centro.isHidden else { return }
         vez = (vez + 1) % leituras.count
         if !Paleta.reduzir {
             let f = CATransition()
@@ -3203,18 +3185,33 @@ final class BotaoView: NSView, Acionador {
             f.duration = 0.45
             centro.add(f, forKey: "troca")
         }
-        mostrarCentro()
+        mostrar(duracao: 0.45)
     }
-    private func mostrarCentro() {
+    private func mostrar(duracao: Double) {
         guard leituras.indices.contains(vez) else { return }
         let l = leituras[vez]
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        rotulo.string = l.nome
+        rotulo.string = l.icone == nil ? l.nome : ""
+        icone.contents = l.icone
+        icone.isHidden = l.icone == nil
         numero.string = l.texto
-        rotulo.foregroundColor = l.cor.withAlphaComponent(0.85).cgColor
-        numero.foregroundColor = l.cor.cgColor
+        numero.foregroundColor = (l.nivel >= 1 ? NSColor(Paleta.estado(l.nivel)) : l.texto == "–" ? NSColor.white.withAlphaComponent(0.55) : .white).cgColor
         CATransaction.commit()
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(Paleta.reduzir ? 0 : duracao)
+        trilho.strokeColor = l.cor.withAlphaComponent(0.2).cgColor
+        arco.strokeColor = l.cor.cgColor
+        arco.strokeEnd = l.fracao
+        CATransaction.commit()
+    }
+    private func iconeApp(_ caminho: String) -> NSImage? {
+        guard !caminho.isEmpty else { return nil }
+        if let i = icones[caminho] { return i }
+        guard FileManager.default.fileExists(atPath: caminho) else { return nil }
+        let i = NSWorkspace.shared.icon(forFile: caminho)
+        icones[caminho] = i
+        return i
     }
 
     func atualizar(_ e: Estado, cfg: Config) {
@@ -3225,63 +3222,42 @@ final class BotaoView: NSView, Acionador {
         if cfg.modulos.servidores, (e.servidores ?? []).contains(where: { !$0.online }) { pior = 2 }
         if cfg.modulos.ia { pior = max(pior, (e.contas ?? []).map(\.nivel).max() ?? 0) }
         let soAlertas = v.notch == "alertas", vazio = v.notch == "vazio"
-        CATransaction.begin()
-        CATransaction.setAnimationDuration(Paleta.reduzir ? 0 : 0.4)
-        var novas: [(nome: String, texto: String, cor: NSColor)] = []
-        for (i, a) in aneis.enumerated() {
-            let estilo = v.estilo.aneis.indices.contains(i) ? v.estilo.aneis[i] : CAnel()
-            let k = chaves[i], valor = maq?.medidas?.valor(k) ?? 0
-            let nivel = (maq?.niveis?.valor(k) ?? 0)
-            let cor = nivel >= 1 ? NSColor(Paleta.estado(nivel)) : NSColor(Color(hex: estilo.cor))
-            a.trilho.strokeColor = cor.withAlphaComponent(max(0.12, estilo.trilho)).cgColor
-            a.arco.strokeColor = cor.cgColor
-            a.arco.strokeEnd = CGFloat(min(max(valor, 0), 100)) / 100
-            for l in [a.trilho, a.arco] { l.isHidden = vazio || soAlertas || maq == nil }
-            if let md = maq?.medidas {
-                novas.append((nomeMetrica(k), k == "temp" ? "\(md.temp ?? 0)°" : "\(valor)%", cor))
+        var novas: [Leitura] = []
+        if let md = maq?.medidas {
+            for i in 0..<3 {
+                let estilo = v.estilo.aneis.indices.contains(i) ? v.estilo.aneis[i] : CAnel()
+                let k = chaves[i], valor = md.valor(k), nivel = maq?.niveis?.valor(k) ?? 0
+                let cor = nivel >= 1 ? NSColor(Paleta.estado(nivel)) : NSColor(Color(hex: estilo.cor))
+                novas.append(Leitura(nome: nomeMetrica(k), texto: k == "temp" ? "\(md.temp ?? 0)°" : "\(valor)%", cor: cor,
+                                     fracao: CGFloat(min(max(valor, 0), 100)) / 100, icone: nil, nivel: nivel))
             }
+        }
+        // as contas de IA entram no rodízio: Claude (a sessão de 5 h) e Codex (a janela que o Codex CLI gravou por último)
+        let contas = cfg.modulos.ia ? (e.contas ?? []) : []
+        let claude = contas.first { ($0.ferramenta ?? $0.rotulo).lowercased().contains("claude") }
+        let codex = contas.first { let f = ($0.ferramenta ?? $0.rotulo).lowercased(); return f.contains("codex") || f.contains("chatgpt") }
+        let apps = [(claude, claude?.app ?? "/Applications/Claude.app", "#D97757"),
+                    (codex, ["/Applications/Codex.app"].first { FileManager.default.fileExists(atPath: $0) } ?? codex?.app ?? "", "#E8E8E8")]
+        for case let (c?, app, base) in apps {
+            let semDado = c.nivel < 0 || c.semFonte == true
+            let cor = c.nivel >= 1 ? NSColor(Paleta.estado(c.nivel)) : NSColor(Color(hex: base))
+            novas.append(Leitura(nome: c.rotulo, texto: semDado ? "–" : "\(c.pct)%", cor: cor,
+                                 fracao: semDado ? 0 : CGFloat(min(max(c.pct, 0), 100)) / 100, icone: iconeApp(app), nivel: max(c.nivel, 0)))
         }
         leituras = novas
         if vez >= novas.count { vez = 0 }
-        centro.isHidden = vazio || soAlertas || novas.isEmpty
-        mostrarCentro()
+        let esconder = vazio || soAlertas || novas.isEmpty
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        centro.isHidden = esconder
+        for l in [trilho, arco] { l.isHidden = esconder }
         let corPior = pior >= 2 ? Paleta.nsVermelho : Paleta.nsAmbar
         aro.isHidden = vazio || pior < 1
         aro.strokeColor = corPior.cgColor
-        let contas = cfg.modulos.ia && !vazio ? (e.contas ?? []) : []
-        let claude = contas.first { ($0.ferramenta ?? $0.rotulo).lowercased().contains("claude") }
-        let codex = contas.first { let f = ($0.ferramenta ?? $0.rotulo).lowercased(); return f.contains("codex") || f.contains("chatgpt") }
-        selo(seloClaude, claude, app: claude?.app ?? "/Applications/Claude.app", alto: true)
-        selo(seloCodex, codex, app: ["/Applications/Codex.app"].first { FileManager.default.fileExists(atPath: $0) } ?? codex?.app ?? "", alto: false)
-        alerta.isHidden = vazio || pior < 1 || claude != nil  // com o selo do Claude, o alerta fica só no aro
-        alerta.fillColor = corPior.cgColor
         CATransaction.commit()
+        mostrar(duracao: 0.4)
         let estado = pior >= 2 ? t("crítico") : pior == 1 ? t("atenção") : t("em ordem")
         setAccessibilityValue(([estado] + novas.map { "\($0.nome) \($0.texto)" }).joined(separator: ", "))
-    }
-
-    /// Um selo: o ícone do app e o % da janela que a conta mostra (Claude: a sessão de 5 h; Codex: a janela que o Codex
-    /// CLI gravou por último). Sem dado ainda: o ícone com "–". A borda acende âmbar/vermelho com o nível da conta.
-    private func selo(_ selo: CALayer, _ c: Conta?, app: String, alto: Bool) {
-        guard let c, let icone = selo.sublayers?.first, let txt = selo.sublayers?.last as? CATextLayer else { selo.isHidden = true; return }
-        let semDado = c.nivel < 0 || c.semFonte == true
-        let texto = semDado ? "–" : "\(c.pct)%"
-        let h = 13 * k, lado = h - 3, fonte = NSFont.monospacedDigitSystemFont(ofSize: 8 * k, weight: .bold)
-        let largura = NSAttributedString(string: texto, attributes: [.font: fonte]).size().width.rounded(.up)
-        let w = 2 + lado + 2 + largura + 4
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        selo.isHidden = false
-        selo.cornerRadius = h / 2
-        selo.frame = alto ? CGRect(x: bounds.maxX - w - 1, y: bounds.maxY - h - 1, width: w, height: h)
-                          : CGRect(x: (bounds.midX - w / 2).rounded(), y: 1, width: w, height: h)
-        if !app.isEmpty, FileManager.default.fileExists(atPath: app) { icone.contents = NSWorkspace.shared.icon(forFile: app) }
-        icone.frame = CGRect(x: 2, y: 1.5, width: lado, height: lado)
-        txt.string = texto
-        txt.frame = CGRect(x: 2 + lado + 2, y: (h - 8 * k * 1.25) / 2, width: largura + 2, height: 8 * k * 1.25)
-        txt.foregroundColor = (semDado ? NSColor.white.withAlphaComponent(0.55) : NSColor.white).cgColor
-        selo.borderColor = c.nivel >= 2 ? Paleta.nsVermelho.cgColor : c.nivel == 1 ? Paleta.nsAmbar.cgColor : NSColor.white.withAlphaComponent(0.22).cgColor
-        CATransaction.commit()
     }
 
     // só o círculo responde: a margem da sombra pode ficar por cima da ponta da Dock
@@ -3361,7 +3337,7 @@ struct LegendaNotch: View {
             if dica {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(botao ? t("Este é o seu botão do FleetNotch") : t("Este é o seu notch")).font(.system(size: 13, weight: .semibold))
-                    Text(botao ? t("Os anéis são o seu Mac; o aro acende quando alguma coisa pede atenção. Clique no botão pra abrir tudo; passe o mouse nele pra ver esta legenda de novo; arraste pra mudar de lugar.")
+                    Text(botao ? t("O anel mostra uma coisa por vez: CPU, GPU e RAM do Mac e o uso do Claude e do Codex; o aro acende quando alguma coisa pede atenção. Clique no botão pra abrir tudo; passe o mouse nele pra ver esta legenda de novo; arraste pra mudar de lugar.")
                          : t("Cada sinal aqui em cima é uma coisa sua. Clique no notch pra abrir tudo; passe o mouse nele pra ver esta legenda de novo."))
                         .font(.system(size: 11)).foregroundStyle(Paleta.secundario).fixedSize(horizontal: false, vertical: true)
                 }.padding(.bottom, 10)
@@ -3758,7 +3734,6 @@ final class Ilha {
     /// Clique na janela da gaveta: dentro do corpo segue pro SwiftUI; fora dele (sombra, faixa ao lado do notch) fecha.
     func clique(_ p: CGPoint) -> Bool {
         guard estado.aberta else { return true }
-        let t = estado.tamanho
         let dentro = noCorpo(p)
         if !dentro { mudar(false) } else { porHover = false; fechando?.cancel() }
         return !dentro

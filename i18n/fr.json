@@ -841,5 +841,14 @@
   "janela renovou": "fenêtre renouvelée",
   "última leitura há {0}": "dernière mesure il y a {0}",
   "Ler o uso direto da conta": "Lire l’usage directement depuis le compte",
-  "Usa o login que o Claude Code guarda nas Chaves (\"Claude Code-credentials\"), só pra perguntar o uso à Anthropic a cada 5 min. O token não é gravado nem renovado pelo FleetNotch. Na 1ª vez o macOS pergunta se pode: clique em \"Permitir sempre\".": "Utilise la connexion que Claude Code garde dans le Trousseau (« Claude Code-credentials »), seulement pour demander l’usage à Anthropic toutes les 5 min. FleetNotch n’enregistre ni ne renouvelle le jeton. La 1re fois, macOS demande l’autorisation : cliquez sur « Toujours autoriser »."
+  "Usa o login que o Claude Code guarda nas Chaves (\"Claude Code-credentials\"), só pra perguntar o uso à Anthropic a cada 5 min. O token não é gravado nem renovado pelo FleetNotch. Na 1ª vez o macOS pergunta se pode: clique em \"Permitir sempre\".": "Utilise la connexion que Claude Code garde dans le Trousseau (« Claude Code-credentials »), seulement pour demander l’usage à Anthropic toutes les 5 min. FleetNotch n’enregistre ni ne renouvelle le jeton. La 1re fois, macOS demande l’autorisation : cliquez sur « Toujours autoriser ».",
+  "Processador": "Processeur",
+  "Gráficos": "Graphisme",
+  "Sem leitura ainda": "Pas encore de mesure",
+  "Ver todas as opções": "Voir toutes les options",
+  "Visual do botão": "Apparence du bouton",
+  "Um anel por vez": "Un anneau à la fois",
+  "Barras": "Barres",
+  "Barra: {0}": "Barre : {0}",
+  "O botão fica no canto de baixo, à direita da Dock. Com o mouse em cima, as barras aparecem grandes, com o nome e o %; o clique abre a gaveta. Arraste o botão pra onde quiser.": "Le bouton se place dans le coin inférieur, à droite du Dock. Au survol, les barres apparaissent en grand, avec le nom et le % ; un clic ouvre le tiroir. Faites glisser le bouton où vous voulez."
 }

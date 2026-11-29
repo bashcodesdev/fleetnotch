@@ -841,5 +841,14 @@
   "janela renovou": "window renewed",
   "última leitura há {0}": "last reading {0} ago",
   "Ler o uso direto da conta": "Read usage straight from the account",
-  "Usa o login que o Claude Code guarda nas Chaves (\"Claude Code-credentials\"), só pra perguntar o uso à Anthropic a cada 5 min. O token não é gravado nem renovado pelo FleetNotch. Na 1ª vez o macOS pergunta se pode: clique em \"Permitir sempre\".": "Uses the login Claude Code keeps in Keychain (\"Claude Code-credentials\"), only to ask Anthropic for usage every 5 min. FleetNotch never saves or renews the token. The first time, macOS asks for permission: click \"Always Allow\"."
+  "Usa o login que o Claude Code guarda nas Chaves (\"Claude Code-credentials\"), só pra perguntar o uso à Anthropic a cada 5 min. O token não é gravado nem renovado pelo FleetNotch. Na 1ª vez o macOS pergunta se pode: clique em \"Permitir sempre\".": "Uses the login Claude Code keeps in Keychain (\"Claude Code-credentials\"), only to ask Anthropic for usage every 5 min. FleetNotch never saves or renews the token. The first time, macOS asks for permission: click \"Always Allow\".",
+  "Processador": "Processor",
+  "Gráficos": "Graphics",
+  "Sem leitura ainda": "No reading yet",
+  "Ver todas as opções": "See all options",
+  "Visual do botão": "Button look",
+  "Um anel por vez": "One ring at a time",
+  "Barras": "Bars",
+  "Barra: {0}": "Bar: {0}",
+  "O botão fica no canto de baixo, à direita da Dock. Com o mouse em cima, as barras aparecem grandes, com o nome e o %; o clique abre a gaveta. Arraste o botão pra onde quiser.": "The button sits in the bottom corner, right of the Dock. Hover over it and the bars show up large, with name and %; a click opens the drawer. Drag the button wherever you like."
 }

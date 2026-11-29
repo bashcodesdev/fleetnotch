@@ -3089,6 +3089,54 @@ protocol Acionador: NSView {
 }
 extension NotchView: Acionador {}
 
+/// Uma leitura do botão do canto: um medidor do Mac (CPU, GPU, RAM…) ou uma conta de IA (Claude, Codex), já com a cor do
+/// nível, a fração do anel/barra, o ícone do app (contas de IA) e as linhas de descrição do tooltip grande das barras.
+struct LeituraBotao {
+    let chave: String, nome: String, texto: String, cor: NSColor, fracao: CGFloat, icone: NSImage?, nivel: Int, detalhe: [String]
+}
+private var iconesApp: [String: NSImage] = [:]
+func iconeApp(_ caminho: String) -> NSImage? {
+    guard !caminho.isEmpty else { return nil }
+    if let i = iconesApp[caminho] { return i }
+    guard FileManager.default.fileExists(atPath: caminho) else { return nil }
+    let i = NSWorkspace.shared.icon(forFile: caminho)
+    iconesApp[caminho] = i
+    return i
+}
+/// O Mac que o botão mostra: este, ou o primeiro que responde.
+func maquinaBotao(_ e: Estado) -> Maquina? {
+    e.maquinas.first { $0.local == true && $0.medidas != nil } ?? e.maquinas.first { $0.medidas != nil }
+}
+/// O que o botão mostra, na ordem: os três medidores do Mac (os mesmos dos anéis) e o uso do Claude (a sessão de 5 h) e do
+/// Codex (a janela que o Codex CLI gravou por último).
+func leiturasBotao(_ e: Estado, cfg: Config) -> [LeituraBotao] {
+    let maq = maquinaBotao(e), v = cfg.visual, chaves = v.metricas + ["cpu", "gpu", "ram"]
+    let descricao = ["cpu": t("Processador"), "gpu": t("Gráficos"), "ram": t("Memória"), "disco": t("Disco do sistema"), "temp": t("Temperatura")]
+    var r: [LeituraBotao] = []
+    if let md = maq?.medidas {
+        for i in 0..<3 {
+            let estilo = v.estilo.aneis.indices.contains(i) ? v.estilo.aneis[i] : CAnel()
+            let k = chaves[i], valor = md.valor(k), nivel = maq?.niveis?.valor(k) ?? 0
+            let cor = nivel >= 1 ? NSColor(Paleta.estado(nivel)) : NSColor(Color(hex: estilo.cor))
+            r.append(LeituraBotao(chave: k, nome: nomeMetrica(k), texto: k == "temp" ? "\(md.temp ?? 0)°" : "\(valor)%", cor: cor,
+                                  fracao: CGFloat(min(max(valor, 0), 100)) / 100, icone: nil, nivel: nivel, detalhe: [descricao[k] ?? ""]))
+        }
+    }
+    let contas = cfg.modulos.ia ? (e.contas ?? []) : []
+    let claude = contas.first { ($0.ferramenta ?? $0.rotulo).lowercased().contains("claude") }
+    let codex = contas.first { let f = ($0.ferramenta ?? $0.rotulo).lowercased(); return f.contains("codex") || f.contains("chatgpt") }
+    let apps = [("claude", claude, claude?.app ?? "/Applications/Claude.app", "#D97757"),
+                ("codex", codex, ["/Applications/Codex.app"].first { FileManager.default.fileExists(atPath: $0) } ?? codex?.app ?? "", "#E8E8E8")]
+    for case let (chave, c?, app, base) in apps {
+        let semDado = c.nivel < 0 || c.semFonte == true
+        let cor = c.nivel >= 1 ? NSColor(Paleta.estado(c.nivel)) : NSColor(Color(hex: base))
+        r.append(LeituraBotao(chave: chave, nome: c.rotulo, texto: semDado ? "–" : "\(c.pct)%", cor: cor,
+                              fracao: semDado ? 0 : CGFloat(min(max(c.pct, 0), 100)) / 100, icone: iconeApp(app), nivel: max(c.nivel, 0),
+                              detalhe: Array(c.card.prefix(2))))
+    }
+    return r
+}
+
 /// Modo botão (Ajustes › Aparência › Ilha › Onde): um botão redondo e preto, flutuando no canto de baixo à direita da
 /// Dock, pra quem já tem outro app morando no notch. Faz o papel do notch: clique abre a gaveta, mouse parado mostra a
 /// legenda, botão direito (ou Control-clique) abre o menu. Dentro, um anel e um número por vez, trocando a cada 5 s: CPU,
@@ -3107,11 +3155,15 @@ final class BotaoView: NSView, Acionador {
     private var inicio: NSPoint?, origem: NSPoint?, arrastando = false
     // o centro: o nome (ou o ícone do app, nas contas de IA) pequeno em cima e o número grande embaixo
     private let centro = CALayer(), rotulo = CATextLayer(), numero = CATextLayer(), icone = CALayer()
-    private struct Leitura { let nome: String; let texto: String; let cor: NSColor; let fracao: CGFloat; let icone: NSImage?; let nivel: Int }
-    private var leituras: [Leitura] = []
+    private var leituras: [LeituraBotao] = []
     private var vez = 0
     private var relogio: Timer?
-    private var icones: [String: NSImage] = [:]
+    // visual "barras" (Ajustes › Aparência › Ilha › Visual do botão): um quadrado de cantos redondos, como os ícones da Dock,
+    // com uma barra por medidor (o Mac, depois as contas de IA, com um respiro entre os dois grupos)
+    private var modoBarras = false
+    private let grupoBarras = CALayer()
+    private var colunas: [(trilho: CALayer, barra: CALayer, marca: CATextLayer, icone: CALayer)] = []
+    private var k: CGFloat = 1
 
     init(tamanho: CGSize) {
         super.init(frame: NSRect(origin: .zero, size: tamanho))
@@ -3132,6 +3184,7 @@ final class BotaoView: NSView, Acionador {
         layer?.addSublayer(aro)
         let c = CGPoint(x: bounds.midX, y: bounds.midY)
         let raio = bounds.width / 2 - 4, k = raio / 27  // k = 1 num círculo de 54 pt
+        self.k = k
         let r = raio - 4.2 * k, linha = 3.3 * k
         let caminho = CGMutablePath()  // começa ao meio-dia, no sentido horário
         caminho.addArc(center: c, radius: r, startAngle: .pi / 2, endAngle: .pi / 2 - 2 * .pi, clockwise: true)
@@ -3165,6 +3218,21 @@ final class BotaoView: NSView, Acionador {
         centro.addSublayer(icone)
         centro.isHidden = true
         layer?.addSublayer(centro)
+        grupoBarras.frame = bounds
+        grupoBarras.isHidden = true
+        for _ in 0..<5 {
+            let tr = CALayer(), ba = CALayer(), mc = CATextLayer(), ic = CALayer()
+            mc.font = NSFont.systemFont(ofSize: 5.6 * k, weight: .bold)
+            mc.fontSize = 5.6 * k
+            mc.alignmentMode = .center
+            mc.contentsScale = escala
+            mc.foregroundColor = NSColor.white.withAlphaComponent(0.55).cgColor
+            ic.contentsGravity = .resizeAspect
+            ic.contentsScale = escala
+            for l in [tr, ba, mc, ic] { l.isHidden = true; grupoBarras.addSublayer(l) }
+            colunas.append((tr, ba, mc, ic))
+        }
+        layer?.addSublayer(grupoBarras)
         toolTip = nil
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
@@ -3205,63 +3273,96 @@ final class BotaoView: NSView, Acionador {
         arco.strokeEnd = l.fracao
         CATransaction.commit()
     }
-    private func iconeApp(_ caminho: String) -> NSImage? {
-        guard !caminho.isEmpty else { return nil }
-        if let i = icones[caminho] { return i }
-        guard FileManager.default.fileExists(atPath: caminho) else { return nil }
-        let i = NSWorkspace.shared.icon(forFile: caminho)
-        icones[caminho] = i
-        return i
-    }
 
     func atualizar(_ e: Estado, cfg: Config) {
-        let maq = e.maquinas.first { $0.local == true && $0.medidas != nil } ?? e.maquinas.first { $0.medidas != nil }
-        let v = cfg.visual, chaves = v.metricas + ["cpu", "gpu", "ram"]
+        let v = cfg.visual
         // pior nível de tudo que o notch mostraria: Mac, servidor, agente, conta de IA (o mesmo que a legenda lista)
         var pior = atencao(e).map(\.nivel).max() ?? 0
         if cfg.modulos.servidores, (e.servidores ?? []).contains(where: { !$0.online }) { pior = 2 }
         if cfg.modulos.ia { pior = max(pior, (e.contas ?? []).map(\.nivel).max() ?? 0) }
         let soAlertas = v.notch == "alertas", vazio = v.notch == "vazio"
-        var novas: [Leitura] = []
-        if let md = maq?.medidas {
-            for i in 0..<3 {
-                let estilo = v.estilo.aneis.indices.contains(i) ? v.estilo.aneis[i] : CAnel()
-                let k = chaves[i], valor = md.valor(k), nivel = maq?.niveis?.valor(k) ?? 0
-                let cor = nivel >= 1 ? NSColor(Paleta.estado(nivel)) : NSColor(Color(hex: estilo.cor))
-                novas.append(Leitura(nome: nomeMetrica(k), texto: k == "temp" ? "\(md.temp ?? 0)°" : "\(valor)%", cor: cor,
-                                     fracao: CGFloat(min(max(valor, 0), 100)) / 100, icone: nil, nivel: nivel))
-            }
-        }
-        // as contas de IA entram no rodízio: Claude (a sessão de 5 h) e Codex (a janela que o Codex CLI gravou por último)
-        let contas = cfg.modulos.ia ? (e.contas ?? []) : []
-        let claude = contas.first { ($0.ferramenta ?? $0.rotulo).lowercased().contains("claude") }
-        let codex = contas.first { let f = ($0.ferramenta ?? $0.rotulo).lowercased(); return f.contains("codex") || f.contains("chatgpt") }
-        let apps = [(claude, claude?.app ?? "/Applications/Claude.app", "#D97757"),
-                    (codex, ["/Applications/Codex.app"].first { FileManager.default.fileExists(atPath: $0) } ?? codex?.app ?? "", "#E8E8E8")]
-        for case let (c?, app, base) in apps {
-            let semDado = c.nivel < 0 || c.semFonte == true
-            let cor = c.nivel >= 1 ? NSColor(Paleta.estado(c.nivel)) : NSColor(Color(hex: base))
-            novas.append(Leitura(nome: c.rotulo, texto: semDado ? "–" : "\(c.pct)%", cor: cor,
-                                 fracao: semDado ? 0 : CGFloat(min(max(c.pct, 0), 100)) / 100, icone: iconeApp(app), nivel: max(c.nivel, 0)))
-        }
+        let novas = leiturasBotao(e, cfg: cfg)
         leituras = novas
         if vez >= novas.count { vez = 0 }
+        let barras = cfg.aparencia.botao == "barras"
+        if barras != modoBarras { modoBarras = barras; forma() }
+        let visiveis = novas.filter { !cfg.aparencia.barrasEscondidas.contains($0.chave) }
         let esconder = vazio || soAlertas || novas.isEmpty
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        centro.isHidden = esconder
-        for l in [trilho, arco] { l.isHidden = esconder }
+        centro.isHidden = esconder || barras
+        for l in [trilho, arco] { l.isHidden = esconder || barras }
+        grupoBarras.isHidden = vazio || soAlertas || !barras || visiveis.isEmpty
         let corPior = pior >= 2 ? Paleta.nsVermelho : Paleta.nsAmbar
         aro.isHidden = vazio || pior < 1
         aro.strokeColor = corPior.cgColor
         CATransaction.commit()
-        mostrar(duracao: 0.4)
+        if barras { desenharBarras(visiveis) } else { mostrar(duracao: 0.4) }
         let estado = pior >= 2 ? t("crítico") : pior == 1 ? t("atenção") : t("em ordem")
         setAccessibilityValue(([estado] + novas.map { "\($0.nome) \($0.texto)" }).joined(separator: ", "))
     }
 
-    // só o círculo responde: a margem da sombra pode ficar por cima da ponta da Dock
-    override func hitTest(_ p: NSPoint) -> NSView? { hypot(p.x - frame.midX, p.y - frame.midY) <= frame.width / 2 - 3 ? self : nil }
+    /// Círculo (anel) ou quadrado de cantos redondos como os ícones da Dock (barras).
+    private func forma() {
+        let r1 = bounds.insetBy(dx: 4, dy: 4), r2 = bounds.insetBy(dx: 4.75, dy: 4.75)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if modoBarras {
+            fundo.path = CGPath(roundedRect: r1, cornerWidth: r1.width * 0.24, cornerHeight: r1.width * 0.24, transform: nil)
+            aro.path = CGPath(roundedRect: r2, cornerWidth: r2.width * 0.235, cornerHeight: r2.width * 0.235, transform: nil)
+        } else {
+            fundo.path = CGPath(ellipseIn: r1, transform: nil)
+            aro.path = CGPath(ellipseIn: r2, transform: nil)
+        }
+        CATransaction.commit()
+    }
+
+    /// Uma barra por leitura, de baixo pra cima, na cor dela; embaixo, a inicial do medidor (C, G, R) ou o ícone do app.
+    private func desenharBarras(_ ls: [LeituraBotao]) {
+        let r = bounds.insetBy(dx: 4, dy: 4), n = min(ls.count, colunas.count)
+        let ia: Set<String> = ["claude", "codex"]
+        let mac = ls.prefix(n).filter { !ia.contains($0.chave) }.count
+        let gap = 2.6 * k, extra: CGFloat = mac > 0 && mac < n ? 2.6 * k : 0
+        let bw = max(min(7 * k, (r.width - 12 * k - gap * CGFloat(max(n - 1, 0)) - extra) / CGFloat(max(n, 1))), 3).rounded()
+        let total = bw * CGFloat(n) + gap * CGFloat(max(n - 1, 0)) + extra
+        var x = (r.midX - total / 2).rounded()
+        let base = r.minY + 15.5 * k, alt = r.height - 15.5 * k - 8.5 * k, cy = r.minY + 8.7 * k
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(Paleta.reduzir ? 0 : 0.4)
+        for (i, c) in colunas.enumerated() {
+            guard i < n else { for l in [c.trilho, c.barra, c.marca, c.icone] as [CALayer] { l.isHidden = true }; continue }
+            let l = ls[i]
+            if i == mac, extra > 0 { x += extra }
+            c.trilho.isHidden = false
+            c.trilho.frame = CGRect(x: x, y: base, width: bw, height: alt)
+            c.trilho.cornerRadius = bw / 2
+            c.trilho.backgroundColor = l.cor.withAlphaComponent(0.2).cgColor
+            c.barra.isHidden = l.texto == "–"
+            c.barra.frame = CGRect(x: x, y: base, width: bw, height: max(alt * l.fracao, bw))
+            c.barra.cornerRadius = bw / 2
+            c.barra.backgroundColor = l.cor.cgColor
+            if let ico = l.icone {
+                let lado = (7 * k).rounded()
+                c.icone.contents = ico
+                c.icone.frame = CGRect(x: (x + bw / 2 - lado / 2).rounded(), y: (cy - lado / 2).rounded(), width: lado, height: lado)
+                c.icone.isHidden = false
+                c.marca.isHidden = true
+            } else {
+                c.marca.string = String(l.nome.prefix(1)).uppercased()
+                c.marca.frame = CGRect(x: x + bw / 2 - 5 * k, y: cy - 5.6 * k * 0.625, width: 10 * k, height: 5.6 * k * 1.25)
+                c.marca.isHidden = false
+                c.icone.isHidden = true
+            }
+            x += bw + gap
+        }
+        CATransaction.commit()
+    }
+
+    // só o círculo (ou o quadrado, nas barras) responde: a margem da sombra pode ficar por cima da ponta da Dock
+    override func hitTest(_ p: NSPoint) -> NSView? {
+        if modoBarras { return frame.insetBy(dx: 4, dy: 4).contains(p) ? self : nil }
+        return hypot(p.x - frame.midX, p.y - frame.midY) <= frame.width / 2 - 3 ? self : nil
+    }
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
@@ -3425,6 +3526,55 @@ struct Olhos: View {
     }
 }
 
+/// O tooltip grande do visual "barras": as mesmas barras do botão, grandes, cada uma com o %, o nome (ou o ícone do app)
+/// e uma descrição curta; embaixo, "Ver todas as opções" abre a gaveta. Acompanha os dados enquanto está aberta.
+struct BarrasJanela: View {
+    @ObservedObject var m: Modelo
+    @ObservedObject var cfg: ConfigStore
+    let abrir: () -> Void
+    var body: some View {
+        let ls = leiturasBotao(m.estado, cfg: cfg.c).filter { !cfg.c.aparencia.barrasEscondidas.contains($0.chave) }
+        VStack(alignment: .leading, spacing: 12) {
+            Text(maquinaBotao(m.estado)?.nome ?? "FleetNotch").font(.system(size: 13, weight: .semibold))
+            if ls.isEmpty {
+                Text(t("Sem leitura ainda")).font(.system(size: 11)).foregroundStyle(Paleta.secundario)
+            } else {
+                HStack(alignment: .top, spacing: 6) { ForEach(Array(ls.enumerated()), id: \.offset) { _, l in coluna(l) } }
+            }
+            Divider().overlay(Color.white.opacity(0.12))
+            Button(action: abrir) {
+                HStack(spacing: 4) {
+                    Text(t("Ver todas as opções")).font(.system(size: 12, weight: .medium))
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                }.foregroundStyle(Paleta.primario).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black)
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(Paleta.contraste ? 0.35 : 0.14), lineWidth: 1)))
+        .foregroundStyle(Paleta.primario)
+        .environment(\.colorScheme, .dark)
+        .fixedSize()
+    }
+    private func coluna(_ l: LeituraBotao) -> some View {
+        let cor = Color(nsColor: l.cor), alt: CGFloat = 112
+        return VStack(spacing: 6) {
+            Text(l.texto).font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(l.nivel >= 1 ? cor : l.texto == "–" ? Paleta.secundario : Paleta.primario)
+            ZStack(alignment: .bottom) {
+                Capsule().fill(cor.opacity(0.2))
+                if l.texto != "–" { Capsule().fill(cor).frame(height: max(alt * l.fracao, 14)) }
+            }.frame(width: 16, height: alt)
+            HStack(spacing: 4) {
+                if let i = l.icone { Image(nsImage: i).resizable().frame(width: 14, height: 14) }
+                Text(l.nome).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+            }
+            Text(l.detalhe.joined(separator: "\n")).font(.system(size: 10)).foregroundStyle(Paleta.secundario)
+                .multilineTextAlignment(.center).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+        }.frame(width: 84, alignment: .top)
+    }
+}
+
 /// A legenda dentro da janela dela: acompanha o estado da frota e a config.
 struct LegendaJanela: View {
     @ObservedObject var m: Modelo
@@ -3490,6 +3640,7 @@ final class Ilha {
     let notch: CGSize
     let area = CGSize(width: 960, height: 900)  // janela da gaveta: cabe a maior página + sombra; nunca muda de tamanho
     let jNotch = Painel(chave: false), jGaveta = Painel(chave: true), jLegenda = Painel(chave: false)
+    let jBarras = Painel(chave: false)  // visual "barras": o tooltip grande com as barras, nome e % (aceita clique)
     let canto: Bool  // modo botão: jNotch é o botão flutuante no canto de baixo e a gaveta abre presa a ele
     /// Janela do botão: o círculo é um pouco maior que um ícone da Dock (115% do tilesize, que vem das preferências da
     /// Dock; sem ela, 56 pt), pra caber o percentual do centro legível, e o resto (4 pt de cada lado) é a sombra. A
@@ -3538,6 +3689,9 @@ final class Ilha {
     private var observadores: [Any] = []
     private var monitores: [Any] = []
     private var vigiaDock: Timer?
+    private var barrasPendente: DispatchWorkItem?
+    private var dentroBotao = false, dentroBarras = false, barrasVisivel = false
+    var modoBarras: Bool { canto && cfg.c.aparencia.botao == "barras" }
 
     /// Notch físico do MacBook quando existe; senão um notch virtual da altura EXATA da barra de menus desta tela
     /// (num monitor externo a barra pode ter 30 pt; um notch fixo de 32 vazava 2 px por cima das janelas).
@@ -3573,7 +3727,7 @@ final class Ilha {
                     s.posicionar()
                 }
             }
-            b.comecou = { [weak self] in self?.mudar(false); self?.esconderLegenda() }
+            b.comecou = { [weak self] in self?.mudar(false); self?.esconderLegenda(); self?.esconderBarras() }
             b.abrirPainel = { [weak self] in if let s = self, !s.estado.aberta { s.mudar(true) } }
             b.soltou = { [weak self] in self?.guardarLugar() }
         }
@@ -3671,6 +3825,7 @@ final class Ilha {
         assinatura = nil
         jGaveta.close()
         jLegenda.close()
+        jBarras.close()
         jNotch.close()
     }
 
@@ -3679,6 +3834,7 @@ final class Ilha {
     /// a não ser que a pessoa clique lá dentro (clicou = ficou).
     func legenda(_ mostrar: Bool) {
         legendaPendente?.cancel()
+        if modoBarras { dentroBotao = mostrar; hoverBarras(); return }  // nas barras, o hover mostra elas grandes
         if cfg.c.visual.abrirNoHover {
             if mostrar {
                 fechando?.cancel()
@@ -3722,6 +3878,51 @@ final class Ilha {
         }
     }
 
+    /// Visual "barras": mouse parado no botão (0,3 s) mostra as barras grandes em cima dele; a janelinha fica enquanto o
+    /// mouse está no botão ou nela (dá pra ir até ela e clicar em "Ver todas as opções") e some 0,35 s depois que ele sai.
+    func hoverBarras() {
+        barrasPendente?.cancel()
+        if dentroBotao || dentroBarras {
+            guard !barrasVisivel, !estado.aberta else { return }
+            let w = DispatchWorkItem { [weak self] in if let s = self, s.dentroBotao || s.dentroBarras { s.mostrarBarras() } }
+            barrasPendente = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: w)
+        } else if barrasVisivel {
+            let w = DispatchWorkItem { [weak self] in if let s = self, !s.dentroBotao, !s.dentroBarras { s.esconderBarras() } }
+            barrasPendente = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: w)
+        }
+    }
+
+    func mostrarBarras() {
+        barrasPendente?.cancel()
+        guard !estado.aberta, !barrasVisivel else { return }
+        let abrir: () -> Void = { [weak self] in self?.esconderBarras(); self?.mudar(true) }
+        let host = Host(rootView: ComIdioma { [modelo, cfg] in BarrasJanela(m: modelo, cfg: cfg, abrir: abrir) })
+        host.movimento = { [weak self] p in self?.dentroBarras = p != nil; self?.hoverBarras() }
+        jBarras.contentView = host
+        let s = host.fittingSize, f = tela.frame, b = jNotch.frame, a = estado.ancora ?? Ancora()
+        let x = min(max(a.direita ? b.maxX - 4 - s.width : b.minX + 4, f.minX + 4), f.maxX - s.width - 4)
+        let y = a.acima ? b.maxY + 4 : b.minY - 4 - s.height
+        jBarras.setFrame(NSRect(x: x.rounded(), y: y.rounded(), width: s.width, height: s.height), display: true)
+        jBarras.alphaValue = 0
+        jBarras.orderFrontRegardless()
+        barrasVisivel = true
+        NSAnimationContext.runAnimationGroup { c in c.duration = Paleta.reduzir ? 0 : 0.18; jBarras.animator().alphaValue = 1 }
+    }
+
+    func esconderBarras() {
+        barrasPendente?.cancel()
+        guard barrasVisivel else { return }
+        barrasVisivel = false
+        dentroBarras = false
+        NSAnimationContext.runAnimationGroup({ c in c.duration = Paleta.reduzir ? 0 : 0.12; jBarras.animator().alphaValue = 0 }) { [weak self] in
+            guard let s = self, !s.barrasVisivel else { return }
+            s.jBarras.orderOut(nil)
+            s.jBarras.contentView = nil
+        }
+    }
+
     /// Primeira vez que o app abre: a legenda aparece sozinha, com a explicação, por 9 s. Uma vez só.
     func dica() {
         estado.dica = true
@@ -3760,6 +3961,7 @@ final class Ilha {
 
     func mudar(_ abrir: Bool) {
         guard abrir != estado.aberta else { return }
+        if abrir { esconderBarras() }
         porHover = false
         fechando?.cancel()
         Feedback.abrir(abrir)  // som e toque, se ligados (Ajustes › Aparência)

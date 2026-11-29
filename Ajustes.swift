@@ -82,6 +82,11 @@ struct CAparencia: Codable, Equatable {
     /// Ícone do FleetNotch na Dock enquanto ele roda: clique abre o painel; botão direito tem Ajustes… (o menu da Dock é o
     /// único lugar do sistema que aceita um menu do app; a tela de Apps só abre). Desligado: o app vive só no botão/notch.
     var dock = false
+    /// Visual do botão do canto: "anel" (um anel e um número por vez, alternando) ou "barras" (uma barra por medidor, lado a
+    /// lado; com o mouse em cima, elas aparecem grandes, com nome e %).
+    var botao = "anel"
+    /// Barras que o visual "barras" não mostra (chaves: cpu, gpu, ram, temp, disco, claude, codex).
+    var barrasEscondidas: [String] = []
     var limites: [String: [Int]] = ["cpu": [60, 85], "gpu": [60, 85], "ram": [80, 92], "temp": [85, 95], "disco": [10, 5], "ia": [80, 95]]
 }
 struct Config: Codable, Equatable {
@@ -351,6 +356,10 @@ struct AbaGeral: View {
 struct AbaAparencia: View {
     @ObservedObject var store: ConfigStore
     @AppStorage("barraTexto") private var barraTexto = "auto"
+    /// As barras que o botão pode mostrar: os três medidores do Mac (os mesmos dos anéis) e as contas de IA.
+    private var opcoesBarras: [(String, String)] {
+        Array((store.c.visual.metricas + ["cpu", "gpu", "ram"]).prefix(3)).map { ($0, nomeMetrica($0)) } + [("claude", "Claude"), ("codex", "Codex")]
+    }
     var body: some View {
         Form {
             Section(t("Modo")) {
@@ -389,13 +398,29 @@ struct AbaAparencia: View {
                     Text(t("Todas as telas")).tag(true)
                 }.pickerStyle(.segmented)
                 if store.c.aparencia.posicao == "canto" {
+                    Picker(t("Visual do botão"), selection: $store.c.aparencia.botao) {
+                        Text(t("Um anel por vez")).tag("anel")
+                        Text(t("Barras")).tag("barras")
+                    }.pickerStyle(.segmented)
+                    if store.c.aparencia.botao == "barras" {
+                        ForEach(opcoesBarras, id: \.0) { chave, nome in
+                            Toggle(t("Barra: {0}", nome), isOn: Binding(
+                                get: { !store.c.aparencia.barrasEscondidas.contains(chave) },
+                                set: { v in
+                                    store.c.aparencia.barrasEscondidas.removeAll { $0 == chave }
+                                    if !v { store.c.aparencia.barrasEscondidas.append(chave) }
+                                }))
+                        }
+                    }
                     Button(t("Pôr o botão de volta no canto")) {
                         UserDefaults.standard.removeObject(forKey: "botaoCanto")
                         NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
                     }
                 }
             } header: { Text(t("Ilha")) } footer: {
-                Text(t("O botão fica no canto de baixo, à direita da Dock, e abre a mesma gaveta pra cima: o topo fica livre pra outro app de notch. Arraste o botão pra onde quiser."))
+                Text(store.c.aparencia.posicao == "canto" && store.c.aparencia.botao == "barras"
+                     ? t("O botão fica no canto de baixo, à direita da Dock. Com o mouse em cima, as barras aparecem grandes, com o nome e o %; o clique abre a gaveta. Arraste o botão pra onde quiser.")
+                     : t("O botão fica no canto de baixo, à direita da Dock, e abre a mesma gaveta pra cima: o topo fica livre pra outro app de notch. Arraste o botão pra onde quiser."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {

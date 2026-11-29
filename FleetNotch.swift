@@ -3108,6 +3108,9 @@ final class BotaoView: NSView, Acionador {
     private var leituras: [(nome: String, texto: String, cor: NSColor)] = []
     private var vez = 0
     private var relogio: Timer?
+    // selos das contas de IA: Claude no alto à direita (no lugar do ponto de alerta), Codex embaixo; ícone do app + % de uso
+    private let seloClaude = CALayer(), seloCodex = CALayer()
+    private var k: CGFloat = 1
 
     init(tamanho: CGSize) {
         super.init(frame: NSRect(origin: .zero, size: tamanho))
@@ -3127,7 +3130,8 @@ final class BotaoView: NSView, Acionador {
         aro.isHidden = true
         layer?.addSublayer(aro)
         let c = CGPoint(x: bounds.midX, y: bounds.midY)
-        let raio = bounds.width / 2 - 4, k = raio / 27  // k = 1 no tamanho do ícone de uma Dock de 64 pt
+        let raio = bounds.width / 2 - 4, k = raio / 27  // k = 1 num círculo de 54 pt
+        self.k = k
         for i in 0..<3 {  // três anéis concêntricos junto da borda, de fora pra dentro, começando ao meio-dia no sentido horário
             let r = raio - 3.5 * k - CGFloat(i) * 3.1 * k
             let caminho = CGMutablePath()
@@ -3142,7 +3146,12 @@ final class BotaoView: NSView, Acionador {
         let miolo = (raio - 3.5 * k - 2 * 3.1 * k - 1.15 * k - 1) * 2
         centro.frame = CGRect(x: c.x - miolo / 2, y: c.y - miolo / 2, width: miolo, height: miolo)
         let escala = NSScreen.main?.backingScaleFactor ?? 2
-        for (l, tam, peso, y) in [(rotulo, 7.5 * k, NSFont.Weight.semibold, miolo / 2 + 1 * k), (numero, 12 * k, NSFont.Weight.bold, miolo / 2 - 13 * k)] {
+        // o número cabe com folga no miolo mesmo no pior caso ("100%"): a fonte encolhe até a largura dar 78% do miolo
+        var tamNum = 12 * k
+        while tamNum > 7, NSAttributedString(string: "100%", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: tamNum, weight: .bold)]).size().width > miolo * 0.78 {
+            tamNum -= 0.25
+        }
+        for (l, tam, peso, y) in [(rotulo, 7 * k, NSFont.Weight.semibold, miolo / 2 + 1 * k), (numero, tamNum, NSFont.Weight.bold, miolo / 2 - tamNum * 1.08)] {
             l.font = NSFont.systemFont(ofSize: tam, weight: peso)
             l.fontSize = tam
             l.alignmentMode = .center
@@ -3150,7 +3159,7 @@ final class BotaoView: NSView, Acionador {
             l.frame = CGRect(x: 0, y: y, width: miolo, height: tam * 1.25)
             centro.addSublayer(l)
         }
-        numero.font = NSFont.monospacedDigitSystemFont(ofSize: 12 * k, weight: .bold)
+        numero.font = NSFont.monospacedDigitSystemFont(ofSize: tamNum, weight: .bold)
         centro.isHidden = true
         layer?.addSublayer(centro)
         let ponto = 9 * k
@@ -3160,6 +3169,21 @@ final class BotaoView: NSView, Acionador {
         alerta.lineWidth = 1.5
         alerta.isHidden = true
         layer?.addSublayer(alerta)
+        for selo in [seloClaude, seloCodex] {
+            selo.backgroundColor = NSColor.black.cgColor
+            selo.borderColor = NSColor.white.withAlphaComponent(0.22).cgColor
+            selo.borderWidth = 1
+            selo.isHidden = true
+            let icone = CALayer(), txt = CATextLayer()
+            icone.contentsGravity = .resizeAspect
+            txt.font = NSFont.monospacedDigitSystemFont(ofSize: 8 * k, weight: .bold)
+            txt.fontSize = 8 * k
+            txt.contentsScale = escala
+            txt.alignmentMode = .left
+            selo.addSublayer(icone)
+            selo.addSublayer(txt)
+            layer?.addSublayer(selo)
+        }
         toolTip = nil
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
@@ -3224,11 +3248,40 @@ final class BotaoView: NSView, Acionador {
         let corPior = pior >= 2 ? Paleta.nsVermelho : Paleta.nsAmbar
         aro.isHidden = vazio || pior < 1
         aro.strokeColor = corPior.cgColor
-        alerta.isHidden = vazio || pior < 1
+        let contas = cfg.modulos.ia && !vazio ? (e.contas ?? []) : []
+        let claude = contas.first { ($0.ferramenta ?? $0.rotulo).lowercased().contains("claude") }
+        let codex = contas.first { let f = ($0.ferramenta ?? $0.rotulo).lowercased(); return f.contains("codex") || f.contains("chatgpt") }
+        selo(seloClaude, claude, app: claude?.app ?? "/Applications/Claude.app", alto: true)
+        selo(seloCodex, codex, app: ["/Applications/Codex.app"].first { FileManager.default.fileExists(atPath: $0) } ?? codex?.app ?? "", alto: false)
+        alerta.isHidden = vazio || pior < 1 || claude != nil  // com o selo do Claude, o alerta fica só no aro
         alerta.fillColor = corPior.cgColor
         CATransaction.commit()
         let estado = pior >= 2 ? t("crítico") : pior == 1 ? t("atenção") : t("em ordem")
         setAccessibilityValue(([estado] + novas.map { "\($0.nome) \($0.texto)" }).joined(separator: ", "))
+    }
+
+    /// Um selo: o ícone do app e o % da janela que a conta mostra (Claude: a sessão de 5 h; Codex: a janela que o Codex
+    /// CLI gravou por último). Sem dado ainda: o ícone com "–". A borda acende âmbar/vermelho com o nível da conta.
+    private func selo(_ selo: CALayer, _ c: Conta?, app: String, alto: Bool) {
+        guard let c, let icone = selo.sublayers?.first, let txt = selo.sublayers?.last as? CATextLayer else { selo.isHidden = true; return }
+        let semDado = c.nivel < 0 || c.semFonte == true
+        let texto = semDado ? "–" : "\(c.pct)%"
+        let h = 13 * k, lado = h - 3, fonte = NSFont.monospacedDigitSystemFont(ofSize: 8 * k, weight: .bold)
+        let largura = NSAttributedString(string: texto, attributes: [.font: fonte]).size().width.rounded(.up)
+        let w = 2 + lado + 2 + largura + 4
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        selo.isHidden = false
+        selo.cornerRadius = h / 2
+        selo.frame = alto ? CGRect(x: bounds.maxX - w - 1, y: bounds.maxY - h - 1, width: w, height: h)
+                          : CGRect(x: (bounds.midX - w / 2).rounded(), y: 1, width: w, height: h)
+        if !app.isEmpty, FileManager.default.fileExists(atPath: app) { icone.contents = NSWorkspace.shared.icon(forFile: app) }
+        icone.frame = CGRect(x: 2, y: 1.5, width: lado, height: lado)
+        txt.string = texto
+        txt.frame = CGRect(x: 2 + lado + 2, y: (h - 8 * k * 1.25) / 2, width: largura + 2, height: 8 * k * 1.25)
+        txt.foregroundColor = (semDado ? NSColor.white.withAlphaComponent(0.55) : NSColor.white).cgColor
+        selo.borderColor = c.nivel >= 2 ? Paleta.nsVermelho.cgColor : c.nivel == 1 ? Paleta.nsAmbar.cgColor : NSColor.white.withAlphaComponent(0.22).cgColor
+        CATransaction.commit()
     }
 
     // só o círculo responde: a margem da sombra pode ficar por cima da ponta da Dock
@@ -3473,7 +3526,9 @@ final class Ilha {
     /// Onde os ícones da Dock acabam à direita (x da tela), quando a Dock está embaixo nesta tela. A janela da Dock ocupa a
     /// tela toda; só a Acessibilidade (a mesma permissão que abre a tela remota grande) diz o tamanho da fileira de ícones.
     /// Sem ela, nil, e o botão fica colado na borda direita.
-    static func bordaDock(_ t: NSScreen) -> CGFloat? {
+    static func bordaDock(_ t: NSScreen) -> CGFloat? { filaDock(t)?.maxX }
+    /// A fileira de ícones da Dock (o fundo dela) em coordenadas da tela, pela Acessibilidade; nil sem a permissão.
+    static func filaDock(_ t: NSScreen) -> CGRect? {
         guard AXIsProcessTrusted(), t.visibleFrame.minY - t.frame.minY > 0,
               let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return nil }
         let app = AXUIElementCreateApplication(dock.processIdentifier)
@@ -3484,13 +3539,17 @@ final class Ilha {
         guard AXUIElementCopyAttributeValue(lista, kAXPositionAttribute as CFString, &v) == .success, let v else { return nil }
         AXValueGetValue(v as! AXValue, .cgPoint, &pos)
         let tam = JanelaRemota.tamanho(lista), borda = pos.x + tam.width
-        return tam.width > 0 && borda > t.frame.minX && borda < t.frame.maxX ? borda : nil
+        let topo = NSScreen.screens.first?.frame.maxY ?? t.frame.maxY  // AX conta de cima pra baixo a partir da tela principal
+        let r = CGRect(x: pos.x, y: topo - pos.y - tam.height, width: tam.width, height: tam.height)
+        return tam.width > 0 && tam.height > 20 && borda > t.frame.minX && borda < t.frame.maxX ? r : nil
     }
 
     /// O lado da janela do botão nesta tela: o ícone da Dock, ou menos se a fileira de ícones deixa menos espaço até a borda.
     static func ladoBotao(_ t: NSScreen) -> CGFloat {
-        let ideal = botao
-        guard UserDefaults.standard.array(forKey: "botaoCanto") == nil, let b = bordaDock(t) else { return ideal }
+        let fila = filaDock(t)
+        // a altura do fundo da Dock, com 3 pt de respiro em cima e embaixo (+ 8 da margem da sombra); sem AX, pelo tilesize
+        let ideal = fila.map { min(max(($0.height - 6).rounded(), 40), 128) + 8 } ?? botao
+        guard UserDefaults.standard.array(forKey: "botaoCanto") == nil, let b = fila?.maxX else { return ideal }
         // o círculo vai de 6 pt depois da fileira até 2 pt antes da borda; a margem da sombra (4 pt) pode passar dos dois lados
         let livre = (t.frame.maxX - b - 8 + 8).rounded(.down)
         return livre >= 48 ? min(ideal, livre) : ideal  // nem 40 de círculo cabe: tamanho cheio, colado na borda
@@ -3595,7 +3654,10 @@ final class Ilha {
         // logo depois do último ícone da Dock (lixeira) quando a Acessibilidade diz onde ele fica; senão colado na borda
         var dx: CGFloat = direita > 0 ? 12 + direita : 2, dy: CGFloat = dock > 0 ? max(((dock - lado) / 2).rounded(), 2) : 12
         var sobra: CGFloat = 0  // quanto a sombra pode passar da borda direita
-        if direita == 0, dock > 0, let b = Ilha.bordaDock(tela) { dx = max(f.maxX - (b + 2) - lado, -4); sobra = 4 }
+        if direita == 0, dock > 0, let r = Ilha.filaDock(tela) {  // depois da lixeira, centrado na altura do fundo da Dock
+            dx = max(f.maxX - (r.maxX + 2) - lado, -4); sobra = 4
+            dy = max((r.midY - lado / 2 - f.minY).rounded(), 0)
+        }
         if let p = UserDefaults.standard.array(forKey: "botaoCanto") as? [Double], p.count == 2 { dx = p[0]; dy = p[1]; sobra = 0 }
         let x = min(max(f.maxX - dx - lado, f.minX), f.maxX - lado + sobra), y = min(max(f.minY + dy, f.minY), f.maxY - lado)
         return NSRect(x: x.rounded(), y: y.rounded(), width: lado, height: lado)

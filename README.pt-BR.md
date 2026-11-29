@@ -123,8 +123,8 @@ Quer ver antes com dados de mentira? **Ajustes › Geral › Dados de demonstra�
 
 **Já usa outro app de notch / Dynamic Island?** Rode `./install.sh --canto` (ou escolha **Ajustes › Aparência › Ilha › Onde ›
 Botão no canto de baixo**). A ilha vira um botão redondo flutuando no canto de baixo à direita, depois da Dock, e a mesma gaveta
-abre pra cima a partir dele; o topo da tela fica livre. O botão é um pouco maior que um ícone da Dock, mostra os três anéis do seu Mac e, no centro, CPU, GPU e RAM, um
-por vez a cada 5 s; o aro acende âmbar/vermelho quando algo pede atenção. Com ele, o item da barra de menus sai (no automático;
+abre pra cima a partir dele; o topo da tela fica livre. O botão tem a altura do fundo da Dock, mostra os três anéis do seu Mac e, no centro, CPU, GPU e RAM, um
+por vez a cada 5 s; no alto, o selo do Claude (% da sessão de 5 h, com o statusline ligado) e embaixo o do Codex; o aro acende âmbar/vermelho quando algo pede atenção. Com ele, o item da barra de menus sai (no automático;
 Ajustes › Aparência › Na barra de menus traz de volta). Com a permissão de Acessibilidade, fica logo depois da lixeira sem cobrir a Dock (e acompanha quando a Dock muda). Clique abre, mouse parado mostra a legenda, botão direito abre os Ajustes, e dá pra arrastar pra qualquer lugar
 (botão direito › *Pôr o botão de volta no canto* volta ao padrão). `./install.sh --topo` volta pro notch.
 O FleetNotch tem ícone e aparece na tela de Apps: clicar nele (com o app rodando) abre o painel. Pra ter Ajustes… no botão

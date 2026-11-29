@@ -124,8 +124,8 @@ Try it with fake data first: **Settings › General › Demo data**.
 
 **Already have another notch / Dynamic Island app?** Run `./install.sh --canto` (or pick **Settings › Appearance › Island › Where ›
 Button in the bottom corner**). The island becomes a floating round button in the bottom-right corner, right of the Dock, and the
-same drawer opens upward from it; the top of the screen stays free. The button is a bit larger than a Dock icon, shows your Mac's three rings and, in the
-center, CPU, GPU and RAM, one at a time every 5 s; its rim turns amber/red when something needs you. With it, the menu bar item
+same drawer opens upward from it; the top of the screen stays free. The button is as tall as the Dock, shows your Mac's three rings and, in the
+center, CPU, GPU and RAM, one at a time every 5 s; on top, a Claude badge (5-hour session %, with the statusline on) and a Codex one below; its rim turns amber/red when something needs you. With it, the menu bar item
 goes away (on automatic; Settings › Appearance › In the Menu Bar brings it back). With Accessibility permission it sits right after
 the Trash without covering the Dock. Click to open, hover for the legend, right-click for Settings, drag it anywhere (right-click ›
 *Put the button back in the corner* resets it). `./install.sh --topo` goes back to the notch.

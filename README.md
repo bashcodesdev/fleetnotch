@@ -140,6 +140,10 @@ Optional: Tailscale (to find your Macs), Remote Login on the Macs you want to se
 
 ### Claude ring
 
+The statusline only runs in `claude` in Terminal. If you mostly use the Claude app or T3 Code, turn on Settings › AI accounts ›
+(the Claude account) › **Read usage straight from the account**: FleetNotch asks Anthropic for usage every 5 min with the login
+Claude Code keeps in Keychain (the same numbers `/usage` shows). FleetNotch never saves or renews the token.
+
 Claude Code hands its statusline your plan's usage (5-hour and weekly windows). `install.sh` copies a small statusline to
 `~/.claude/fleetnotch-statusline.py` that saves only those percentages and reset times (no credential, no prompt) to
 `~/.claude/deck-rate-limits.json`, where FleetNotch reads them. Turn it on in `~/.claude/settings.json` (until you do, `install.sh`

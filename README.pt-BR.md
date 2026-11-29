@@ -139,6 +139,10 @@ Codex (pergunta rápida).
 
 ### Anel do Claude
 
+O statusline só roda no `claude` do Terminal. Se você usa mais o app Claude ou o T3 Code, ligue em Ajustes › Contas de IA ›
+(a conta Claude) › **Ler o uso direto da conta**: o FleetNotch pergunta o uso à Anthropic a cada 5 min com o login que o
+Claude Code guarda nas Chaves (o mesmo que o `/usage` mostra). O token não é gravado nem renovado pelo FleetNotch.
+
 O Claude Code entrega ao statusline o uso do seu plano (janela de 5 horas e semanal). O `install.sh` copia um statusline pequeno
 pra `~/.claude/fleetnotch-statusline.py` que guarda só esses percentuais e horários de reset (nenhuma credencial, nenhum prompt) em
 `~/.claude/deck-rate-limits.json`, de onde o FleetNotch lê. Ligue no `~/.claude/settings.json` (enquanto não ligar, o `install.sh`

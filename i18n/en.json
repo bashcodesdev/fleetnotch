@@ -839,5 +839,7 @@
   "ainda sem leitura": "no reading yet",
   "o % chega quando você usa o claude no Terminal": "the % arrives when you use claude in Terminal",
   "janela renovou": "window renewed",
-  "última leitura há {0}": "last reading {0} ago"
+  "última leitura há {0}": "last reading {0} ago",
+  "Ler o uso direto da conta": "Read usage straight from the account",
+  "Usa o login que o Claude Code guarda nas Chaves (\"Claude Code-credentials\"), só pra perguntar o uso à Anthropic a cada 5 min. O token não é gravado nem renovado pelo FleetNotch. Na 1ª vez o macOS pergunta se pode: clique em \"Permitir sempre\".": "Uses the login Claude Code keeps in Keychain (\"Claude Code-credentials\"), only to ask Anthropic for usage every 5 min. FleetNotch never saves or renews the token. The first time, macOS asks for permission: click \"Always Allow\"."
 }

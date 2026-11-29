@@ -53,6 +53,7 @@ edit it by hand. **No secrets here**: keys and passwords live in the Keychain (s
 | `email.intervalo` | minutes between unread counts (1 Composio tool call per account each time) |
 | `fonte` | `claude-perfil` (Claude Code rate-limit cache written by `statusline.py`: `~/.claude` when `perfil` is empty, else that Orca profile), `codex-sessoes` (Codex CLI sessions) or empty |
 | `perguntar` | quick-ask provider: `claude-cli`, `codex-cli`, `anthropic-api`, `openai-api` or empty |
+| `pelaConta` | `true` (Claude Code in `~/.claude` only): also ask Anthropic for the plan usage every 5 min with the login token Claude Code keeps in Keychain (`Claude Code-credentials`); read-only, never saved or refreshed. The newest reading (this or the statusline) wins |
 | `limites` | `[attention, critical]`; for `disco` it is **% free** (below = alert) |
 | `modulos.orca` | missing = on only if `/Applications/Orca.app` exists |
 | `ordem` | drawer blocks top to bottom; neighbouring `email`, `orca`, `sincronizacao` share one row; `copiados` is the clipboard history |

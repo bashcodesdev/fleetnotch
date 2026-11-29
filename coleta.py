@@ -3,7 +3,7 @@
 (sonda_linux.sh) em paralelo, local ou por SSH, e imprime UMA linha JSON já formatada. O app Swift só desenha o que
 sai daqui. Tudo que é do usuário (máquinas, contas, agentes, limites) vem do config.json; segredo só no Keychain.
 Rodar no terminal pra depurar: python3 coleta.py --uma"""
-import calendar, glob, json, os, plistlib, re, signal, sys, threading, time, urllib.request
+import calendar, datetime, glob, json, os, plistlib, re, signal, subprocess, sys, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from comum import (CACHE, N_, _launchctl, _limpa, _novas, _rabo_curto, carregar, data_curta, decimal, dur, pct, run, t)
@@ -296,6 +296,39 @@ def statusline_ligado():
     return 'fleetnotch-statusline' in str(cmd)
 
 
+CONTA_CLAUDE = {'quando': 0, 'leitura': (None, {})}  # última pergunta à conta (a cada 5 min; erro também espera)
+
+
+def janela_conta_claude(agora):
+    """O uso da conta do Claude (janela de 5 h e semana), perguntado à Anthropic com o token de login que o Claude Code
+    guarda nas Chaves ("Claude Code-credentials"). Só lê: token vencido fica pro Claude Code renovar (renovar aqui
+    trocaria o refresh token dele e o deslogaria). O token não sai deste processo nem é gravado."""
+    if agora - CONTA_CLAUDE['quando'] < 300:
+        return CONTA_CLAUDE['leitura']
+    CONTA_CLAUDE['quando'] = agora
+    try:
+        bruto = subprocess.run(['/usr/bin/security', 'find-generic-password', '-s', 'Claude Code-credentials', '-w'],
+                               capture_output=True, text=True, timeout=20).stdout.strip()
+        cred = json.loads(bruto).get('claudeAiOauth') or {}
+        token, vence = cred.get('accessToken'), (cred.get('expiresAt') or 0) / 1000
+        if not token or (vence and vence < agora):
+            return CONTA_CLAUDE['leitura']
+        req = urllib.request.Request('https://api.anthropic.com/api/oauth/usage', headers={
+            'Authorization': 'Bearer ' + token, 'anthropic-beta': 'oauth-2025-04-20', 'User-Agent': 'FleetNotch'})
+        d = json.loads(urllib.request.urlopen(req, timeout=8).read())
+    except Exception:
+        return CONTA_CLAUDE['leitura']
+    def quando(s):
+        try:
+            return int(datetime.datetime.fromisoformat(str(s).replace('Z', '+00:00')).timestamp())
+        except ValueError:
+            return 0
+    jan = {k: (float(v['utilization']), quando(v.get('resets_at'))) for k, v in d.items()
+           if k in ('five_hour', 'seven_day') and isinstance(v, dict) and v.get('utilization') is not None}
+    CONTA_CLAUDE['leitura'] = (int(agora), jan)
+    return CONTA_CLAUDE['leitura']
+
+
 def janela_claude(perfil):
     """Lê o cache de rate limit que o statusline.py grava (só %, reset; sem credencial): no ~/.claude, ou no perfil do Orca."""
     try:
@@ -347,7 +380,12 @@ def conta(c, agora=None):
     if login(c, agora) is False:  # sem login (ou login vencido): a UI mostra "sem login" e o clique abre o Orca pra entrar
         return dict(marca, pct=0, nivel=-1, card=[t('sem login')], semLogin=True)
     if fonte == 'claude-perfil':
-        visto, jan = janela_claude(c.get('perfil') or (c.get('uso') or {}).get('perfil'))
+        perfil = c.get('perfil') or (c.get('uso') or {}).get('perfil')
+        visto, jan = janela_claude(perfil)
+        if c.get('pelaConta') and not perfil:  # a leitura mais nova vence (o statusline, quando o claude do Terminal roda)
+            v2, j2 = janela_conta_claude(agora)
+            if v2 and (not visto or v2 > visto):
+                visto, jan = v2, j2
     elif fonte == 'codex-sessoes':
         visto, jan = janela_codex()
     else:  # ferramenta sem fonte local de uso: não inventa %

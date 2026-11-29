@@ -32,6 +32,9 @@ struct CEmailConta: Codable, Identifiable, Equatable {
 struct CEmail: Codable, Equatable { var intervalo = 60, contas: [CEmailConta] = [] }
 struct CIA: Codable, Identifiable, Equatable {
     var id = UUID().uuidString, nome = "", ferramenta = "Claude", fonte = "", perfil = "", app: [String] = [], perguntar = "", modelo = "", visivel = true
+    /// Claude Code em ~/.claude: lê o % da janela de 5 h e da semana direto da conta (o mesmo que o /usage mostra), com o
+    /// token de login que o Claude Code guarda nas Chaves. Vale pro app Claude e pro T3 Code, que não rodam o statusline.
+    var pelaConta = false
 }
 struct CAgente: Codable, Identifiable, Equatable {
     var id = UUID().uuidString, nome = "", tipo = "hermes", home = "", perfil = "", rotulo = "", porta = 0, url = "", log = "", foto = ""
@@ -732,6 +735,13 @@ struct AbaIA: View {
                             Text(verbatim: "~/.claude").tag("")  // statusline.py, sem Orca
                             ForEach(Array(a.fontesIA.enumerated()), id: \.offset) { _, f in
                                 if let p = f["perfil"] as? String, !p.isEmpty { Text(p).tag(p) }
+                            }
+                        }
+                        if c.perfil.isEmpty {
+                            Toggle(t("Ler o uso direto da conta"), isOn: $c.pelaConta)
+                            if c.pelaConta {
+                                Text(t("Usa o login que o Claude Code guarda nas Chaves (\"Claude Code-credentials\"), só pra perguntar o uso à Anthropic a cada 5 min. O token não é gravado nem renovado pelo FleetNotch. Na 1ª vez o macOS pergunta se pode: clique em \"Permitir sempre\"."))
+                                    .font(.caption).foregroundStyle(.secondary)
                             }
                         }
                     }

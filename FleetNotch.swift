@@ -3128,20 +3128,20 @@ final class BotaoView: NSView, Acionador {
         let c = CGPoint(x: bounds.midX, y: bounds.midY)
         let raio = bounds.width / 2 - 4, k = raio / 27  // k = 1 no tamanho do ícone de uma Dock de 64 pt
         for i in 0..<3 {  // três anéis concêntricos junto da borda, de fora pra dentro, começando ao meio-dia no sentido horário
-            let r = raio - 4 * k - CGFloat(i) * 3.4 * k
+            let r = raio - 3.5 * k - CGFloat(i) * 3.1 * k
             let caminho = CGMutablePath()
             caminho.addArc(center: c, radius: r, startAngle: .pi / 2, endAngle: .pi / 2 - 2 * .pi, clockwise: true)
             let trilho = CAShapeLayer(), arco = CAShapeLayer()
-            for l in [trilho, arco] { l.path = caminho; l.fillColor = nil; l.lineWidth = 2.5 * k; layer?.addSublayer(l) }
+            for l in [trilho, arco] { l.path = caminho; l.fillColor = nil; l.lineWidth = 2.3 * k; layer?.addSublayer(l) }
             arco.lineCap = .round
             arco.strokeEnd = 0
             aneis.append((trilho, arco))
         }
         // o miolo livre dentro do anel de dentro: rótulo pequeno em cima, número grande embaixo
-        let miolo = (raio - 4 * k - 2 * 3.4 * k - 1.25 * k - 1.5) * 2
+        let miolo = (raio - 3.5 * k - 2 * 3.1 * k - 1.15 * k - 1) * 2
         centro.frame = CGRect(x: c.x - miolo / 2, y: c.y - miolo / 2, width: miolo, height: miolo)
         let escala = NSScreen.main?.backingScaleFactor ?? 2
-        for (l, tam, peso, y) in [(rotulo, 7.5 * k, NSFont.Weight.semibold, miolo / 2 + 1 * k), (numero, 12.5 * k, NSFont.Weight.bold, miolo / 2 - 13 * k)] {
+        for (l, tam, peso, y) in [(rotulo, 7.5 * k, NSFont.Weight.semibold, miolo / 2 + 1 * k), (numero, 12 * k, NSFont.Weight.bold, miolo / 2 - 13 * k)] {
             l.font = NSFont.systemFont(ofSize: tam, weight: peso)
             l.fontSize = tam
             l.alignmentMode = .center
@@ -3149,7 +3149,7 @@ final class BotaoView: NSView, Acionador {
             l.frame = CGRect(x: 0, y: y, width: miolo, height: tam * 1.25)
             centro.addSublayer(l)
         }
-        numero.font = NSFont.monospacedDigitSystemFont(ofSize: 12.5 * k, weight: .bold)
+        numero.font = NSFont.monospacedDigitSystemFont(ofSize: 12 * k, weight: .bold)
         centro.isHidden = true
         layer?.addSublayer(centro)
         let ponto = 9 * k
@@ -3458,12 +3458,12 @@ final class Ilha {
     let area = CGSize(width: 960, height: 900)  // janela da gaveta: cabe a maior página + sombra; nunca muda de tamanho
     let jNotch = Painel(chave: false), jGaveta = Painel(chave: true), jLegenda = Painel(chave: false)
     let canto: Bool  // modo botão: jNotch é o botão flutuante no canto de baixo e a gaveta abre presa a ele
-    /// Janela do botão: o círculo tem a altura de um ícone da Dock (o desenho de um ícone ocupa ~82% do tilesize, que
-    /// vem das preferências da Dock; sem ela, 48 pt) e o resto (4 pt de cada lado) é a sombra. A ampliação da Dock não
-    /// conta: ela só vale com o mouse em cima.
+    /// Janela do botão: o círculo é um pouco maior que um ícone da Dock (115% do tilesize, que vem das preferências da
+    /// Dock; sem ela, 56 pt), pra caber o percentual do centro legível, e o resto (4 pt de cada lado) é a sombra. A
+    /// ampliação da Dock não conta: ela só vale com o mouse em cima.
     static var botao: CGFloat {
         let tile = UserDefaults(suiteName: "com.apple.dock")?.double(forKey: "tilesize") ?? 0
-        return min(max(((tile > 0 ? tile : 48) * 0.82).rounded(), 40), 112) + 8
+        return min(max(((tile > 0 ? tile : 56) * 1.15).rounded(), 56), 128) + 8
     }
 
     /// Onde os ícones da Dock acabam à direita (x da tela), quando a Dock está embaixo nesta tela. A janela da Dock ocupa a
@@ -3487,8 +3487,8 @@ final class Ilha {
     static func ladoBotao(_ t: NSScreen) -> CGFloat {
         let ideal = botao
         guard UserDefaults.standard.array(forKey: "botaoCanto") == nil, let b = bordaDock(t) else { return ideal }
-        // o círculo vai de 2 pt depois da fileira até 2 pt antes da borda; a margem da sombra (4 pt) pode passar dos dois lados
-        let livre = (t.frame.maxX - b - 4 + 8).rounded(.down)
+        // o círculo vai de 6 pt depois da fileira até 2 pt antes da borda; a margem da sombra (4 pt) pode passar dos dois lados
+        let livre = (t.frame.maxX - b - 8 + 8).rounded(.down)
         return livre >= 48 ? min(ideal, livre) : ideal  // nem 40 de círculo cabe: tamanho cheio, colado na borda
     }
     private var legendaPendente: DispatchWorkItem?
@@ -3588,9 +3588,9 @@ final class Ilha {
         let dock = v.minY - f.minY  // altura da faixa da Dock embaixo (0: escondida ou de lado)
         let direita = f.maxX - v.maxX  // Dock à direita
         // logo depois do último ícone da Dock (lixeira) quando a Acessibilidade diz onde ele fica; senão colado na borda
-        var dx: CGFloat = direita > 0 ? 12 + direita : 2, dy: CGFloat = dock >= lado ? ((dock - lado) / 2).rounded() : 12
+        var dx: CGFloat = direita > 0 ? 12 + direita : 2, dy: CGFloat = dock > 0 ? max(((dock - lado) / 2).rounded(), 2) : 12
         var sobra: CGFloat = 0  // quanto a sombra pode passar da borda direita
-        if direita == 0, dock > 0, let b = Ilha.bordaDock(tela) { dx = max(f.maxX - (b - 2) - lado, -4); sobra = 4 }
+        if direita == 0, dock > 0, let b = Ilha.bordaDock(tela) { dx = max(f.maxX - (b + 2) - lado, -4); sobra = 4 }
         if let p = UserDefaults.standard.array(forKey: "botaoCanto") as? [Double], p.count == 2 { dx = p[0]; dy = p[1]; sobra = 0 }
         let x = min(max(f.maxX - dx - lado, f.minX), f.maxX - lado + sobra), y = min(max(f.minY + dy, f.minY), f.maxY - lado)
         return NSRect(x: x.rounded(), y: y.rounded(), width: lado, height: lado)

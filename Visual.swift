@@ -628,6 +628,10 @@ struct MaterialMenu: NSViewRepresentable {
 /// O ícone da barra de menus e o painel dele: NSStatusItem + um NSPanel nosso, sem ativar o app (como um menu do sistema).
 /// Abre e fecha no clique do ícone; fecha com Esc, clique fora ou num botão do painel. O tamanho acompanha o conteúdo
 /// (Full/Light) com o topo preso embaixo do ícone.
+func itemEscondido(_ c: Config) -> Bool {
+    (UserDefaults.standard.string(forKey: "barraTexto") ?? "auto") == "auto" && c.aparencia.ilha && c.aparencia.posicao == "canto"
+}
+
 final class ItemBarra: NSObject {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let painel: Painel
@@ -653,9 +657,26 @@ final class ItemBarra: NSObject {
                    self?.item.button?.title = rotuloBarra(e)
                    DispatchQueue.main.async { self?.ajustar() }  // aberto: o tamanho acompanha o conteúdo (linha de atenção nova…)
                },
-               app.cfg.$c.receive(on: DispatchQueue.main).sink { [weak self] _ in DispatchQueue.main.async { self?.ajustar() } },
+               app.cfg.$c.receive(on: DispatchQueue.main).sink { [weak self] c in
+                   self?.mostrar(c)
+                   DispatchQueue.main.async { self?.ajustar() }
+               },
                NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: DispatchQueue.main)
-                   .sink { [weak self, weak app] _ in if let e = app?.modelo.estado { self?.item.button?.title = rotuloBarra(e) } }]
+                   .sink { [weak self, weak app] _ in
+                       guard let app = app else { return }
+                       self?.item.button?.title = rotuloBarra(app.modelo.estado)
+                       self?.mostrar(app.cfg.c)
+                   }]
+    }
+
+    /// No automático, com o botão no canto ligado, o item sai da barra de menus: o botão mostra o mesmo (e abre os Ajustes
+    /// no botão direito). "Ícone e o Mac mais exigido" ou "Só o ícone" trazem o item de volta.
+    func mostrar(_ c: Config) {
+        let v = !itemEscondido(c)
+        if item.isVisible != v {
+            if !v { fechar() }
+            item.isVisible = v
+        }
     }
 
     @objc func clique() { painel.isVisible ? fechar() : abrir() }

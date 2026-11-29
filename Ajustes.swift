@@ -367,7 +367,9 @@ struct AbaAparencia: View {
                     Text(t("Só o ícone")).tag("icone")
                 }
             } footer: {
-                Text(t("No automático, Mac com notch mostra só o ícone: o que não cabe à direita do notch o macOS esconde. Os Ajustes também abrem com o botão direito no notch."))
+                Text(store.c.aparencia.posicao == "canto" && store.c.aparencia.ilha
+                     ? t("No automático, com o botão no canto, o item sai da barra de menus: o botão já mostra CPU, GPU e RAM. Os Ajustes abrem com o botão direito nele.")
+                     : t("No automático, Mac com notch mostra só o ícone: o que não cabe à direita do notch o macOS esconde. Os Ajustes também abrem com o botão direito no notch."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {

@@ -3102,6 +3102,11 @@ final class BotaoView: NSView, Acionador {
     private let fundo = CAShapeLayer(), aro = CAShapeLayer(), alerta = CAShapeLayer()
     private var aneis: [(trilho: CAShapeLayer, arco: CAShapeLayer)] = []
     private var inicio: NSPoint?, origem: NSPoint?, arrastando = false
+    // o centro: um medidor por vez (CPU 14% → GPU 8% → RAM 67%), trocando a cada 5 s, na cor do anel dele
+    private let centro = CALayer(), rotulo = CATextLayer(), numero = CATextLayer()
+    private var leituras: [(nome: String, texto: String, cor: NSColor)] = []
+    private var vez = 0
+    private var relogio: Timer?
 
     init(tamanho: CGSize) {
         super.init(frame: NSRect(origin: .zero, size: tamanho))
@@ -3121,19 +3126,35 @@ final class BotaoView: NSView, Acionador {
         aro.isHidden = true
         layer?.addSublayer(aro)
         let c = CGPoint(x: bounds.midX, y: bounds.midY)
-        let raio = bounds.width / 2 - 4
-        for i in 0..<3 {  // três anéis concêntricos, de fora pra dentro, começando ao meio-dia no sentido horário
-            let r = raio - 6 - CGFloat(i) * 3.8
+        let raio = bounds.width / 2 - 4, k = raio / 27  // k = 1 no tamanho do ícone de uma Dock de 64 pt
+        for i in 0..<3 {  // três anéis concêntricos junto da borda, de fora pra dentro, começando ao meio-dia no sentido horário
+            let r = raio - 4 * k - CGFloat(i) * 3.4 * k
             let caminho = CGMutablePath()
             caminho.addArc(center: c, radius: r, startAngle: .pi / 2, endAngle: .pi / 2 - 2 * .pi, clockwise: true)
             let trilho = CAShapeLayer(), arco = CAShapeLayer()
-            for l in [trilho, arco] { l.path = caminho; l.fillColor = nil; l.lineWidth = 2.8; layer?.addSublayer(l) }
+            for l in [trilho, arco] { l.path = caminho; l.fillColor = nil; l.lineWidth = 2.5 * k; layer?.addSublayer(l) }
             arco.lineCap = .round
             arco.strokeEnd = 0
             aneis.append((trilho, arco))
         }
-        alerta.path = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: 9, height: 9), transform: nil)
-        alerta.frame = CGRect(x: bounds.maxX - 14, y: bounds.maxY - 14, width: 9, height: 9)
+        // o miolo livre dentro do anel de dentro: rótulo pequeno em cima, número grande embaixo
+        let miolo = (raio - 4 * k - 2 * 3.4 * k - 1.25 * k - 1.5) * 2
+        centro.frame = CGRect(x: c.x - miolo / 2, y: c.y - miolo / 2, width: miolo, height: miolo)
+        let escala = NSScreen.main?.backingScaleFactor ?? 2
+        for (l, tam, peso, y) in [(rotulo, 7.5 * k, NSFont.Weight.semibold, miolo / 2 + 1 * k), (numero, 12.5 * k, NSFont.Weight.bold, miolo / 2 - 13 * k)] {
+            l.font = NSFont.systemFont(ofSize: tam, weight: peso)
+            l.fontSize = tam
+            l.alignmentMode = .center
+            l.contentsScale = escala
+            l.frame = CGRect(x: 0, y: y, width: miolo, height: tam * 1.25)
+            centro.addSublayer(l)
+        }
+        numero.font = NSFont.monospacedDigitSystemFont(ofSize: 12.5 * k, weight: .bold)
+        centro.isHidden = true
+        layer?.addSublayer(centro)
+        let ponto = 9 * k
+        alerta.path = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: ponto, height: ponto), transform: nil)
+        alerta.frame = CGRect(x: bounds.maxX - 5 - ponto, y: bounds.maxY - 5 - ponto, width: ponto, height: ponto)
         alerta.strokeColor = NSColor.black.cgColor
         alerta.lineWidth = 1.5
         alerta.isHidden = true
@@ -3142,8 +3163,34 @@ final class BotaoView: NSView, Acionador {
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel("FleetNotch")
+        relogio = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.proximo() }
     }
     required init?(coder: NSCoder) { fatalError() }
+    deinit { relogio?.invalidate() }
+
+    /// Passa pro próximo medidor do centro, com um esmaecer curto (sem animação com "Reduzir movimento").
+    private func proximo() {
+        guard !leituras.isEmpty, !centro.isHidden else { return }
+        vez = (vez + 1) % leituras.count
+        if !Paleta.reduzir {
+            let f = CATransition()
+            f.type = .fade
+            f.duration = 0.45
+            centro.add(f, forKey: "troca")
+        }
+        mostrarCentro()
+    }
+    private func mostrarCentro() {
+        guard leituras.indices.contains(vez) else { return }
+        let l = leituras[vez]
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        rotulo.string = l.nome
+        numero.string = l.texto
+        rotulo.foregroundColor = l.cor.withAlphaComponent(0.85).cgColor
+        numero.foregroundColor = l.cor.cgColor
+        CATransaction.commit()
+    }
 
     func atualizar(_ e: Estado, cfg: Config) {
         let maq = e.maquinas.first { $0.local == true && $0.medidas != nil } ?? e.maquinas.first { $0.medidas != nil }
@@ -3155,6 +3202,7 @@ final class BotaoView: NSView, Acionador {
         let soAlertas = v.notch == "alertas", vazio = v.notch == "vazio"
         CATransaction.begin()
         CATransaction.setAnimationDuration(Paleta.reduzir ? 0 : 0.4)
+        var novas: [(nome: String, texto: String, cor: NSColor)] = []
         for (i, a) in aneis.enumerated() {
             let estilo = v.estilo.aneis.indices.contains(i) ? v.estilo.aneis[i] : CAnel()
             let k = chaves[i], valor = maq?.medidas?.valor(k) ?? 0
@@ -3164,17 +3212,26 @@ final class BotaoView: NSView, Acionador {
             a.arco.strokeColor = cor.cgColor
             a.arco.strokeEnd = CGFloat(min(max(valor, 0), 100)) / 100
             for l in [a.trilho, a.arco] { l.isHidden = vazio || soAlertas || maq == nil }
+            if let md = maq?.medidas {
+                novas.append((nomeMetrica(k), k == "temp" ? "\(md.temp ?? 0)°" : "\(valor)%", cor))
+            }
         }
+        leituras = novas
+        if vez >= novas.count { vez = 0 }
+        centro.isHidden = vazio || soAlertas || novas.isEmpty
+        mostrarCentro()
         let corPior = pior >= 2 ? Paleta.nsVermelho : Paleta.nsAmbar
         aro.isHidden = vazio || pior < 1
         aro.strokeColor = corPior.cgColor
         alerta.isHidden = vazio || pior < 1
         alerta.fillColor = corPior.cgColor
         CATransaction.commit()
-        setAccessibilityValue(pior >= 2 ? t("crítico") : pior == 1 ? t("atenção") : t("em ordem"))
+        let estado = pior >= 2 ? t("crítico") : pior == 1 ? t("atenção") : t("em ordem")
+        setAccessibilityValue(([estado] + novas.map { "\($0.nome) \($0.texto)" }).joined(separator: ", "))
     }
 
-    override func hitTest(_ p: NSPoint) -> NSView? { frame.contains(p) ? self : nil }
+    // só o círculo responde: a margem da sombra pode ficar por cima da ponta da Dock
+    override func hitTest(_ p: NSPoint) -> NSView? { hypot(p.x - frame.midX, p.y - frame.midY) <= frame.width / 2 - 3 ? self : nil }
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
@@ -3401,7 +3458,39 @@ final class Ilha {
     let area = CGSize(width: 960, height: 900)  // janela da gaveta: cabe a maior página + sombra; nunca muda de tamanho
     let jNotch = Painel(chave: false), jGaveta = Painel(chave: true), jLegenda = Painel(chave: false)
     let canto: Bool  // modo botão: jNotch é o botão flutuante no canto de baixo e a gaveta abre presa a ele
-    static let botao: CGFloat = 48  // janela do botão (o círculo tem 40; o resto é a sombra)
+    /// Janela do botão: o círculo tem a altura de um ícone da Dock (o desenho de um ícone ocupa ~82% do tilesize, que
+    /// vem das preferências da Dock; sem ela, 48 pt) e o resto (4 pt de cada lado) é a sombra. A ampliação da Dock não
+    /// conta: ela só vale com o mouse em cima.
+    static var botao: CGFloat {
+        let tile = UserDefaults(suiteName: "com.apple.dock")?.double(forKey: "tilesize") ?? 0
+        return min(max(((tile > 0 ? tile : 48) * 0.82).rounded(), 40), 112) + 8
+    }
+
+    /// Onde os ícones da Dock acabam à direita (x da tela), quando a Dock está embaixo nesta tela. A janela da Dock ocupa a
+    /// tela toda; só a Acessibilidade (a mesma permissão que abre a tela remota grande) diz o tamanho da fileira de ícones.
+    /// Sem ela, nil, e o botão fica colado na borda direita.
+    static func bordaDock(_ t: NSScreen) -> CGFloat? {
+        guard AXIsProcessTrusted(), t.visibleFrame.minY - t.frame.minY > 0,
+              let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return nil }
+        let app = AXUIElementCreateApplication(dock.processIdentifier)
+        var filhos: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXChildrenAttribute as CFString, &filhos) == .success,
+              let lista = (filhos as? [AXUIElement])?.first(where: { JanelaRemota.texto($0, kAXRoleAttribute) == "AXList" }) else { return nil }
+        var v: CFTypeRef?, pos = CGPoint.zero
+        guard AXUIElementCopyAttributeValue(lista, kAXPositionAttribute as CFString, &v) == .success, let v else { return nil }
+        AXValueGetValue(v as! AXValue, .cgPoint, &pos)
+        let tam = JanelaRemota.tamanho(lista), borda = pos.x + tam.width
+        return tam.width > 0 && borda > t.frame.minX && borda < t.frame.maxX ? borda : nil
+    }
+
+    /// O lado da janela do botão nesta tela: o ícone da Dock, ou menos se a fileira de ícones deixa menos espaço até a borda.
+    static func ladoBotao(_ t: NSScreen) -> CGFloat {
+        let ideal = botao
+        guard UserDefaults.standard.array(forKey: "botaoCanto") == nil, let b = bordaDock(t) else { return ideal }
+        // o círculo vai de 2 pt depois da fileira até 2 pt antes da borda; a margem da sombra (4 pt) pode passar dos dois lados
+        let livre = (t.frame.maxX - b - 4 + 8).rounded(.down)
+        return livre >= 48 ? min(ideal, livre) : ideal  // nem 40 de círculo cabe: tamanho cheio, colado na borda
+    }
     private var legendaPendente: DispatchWorkItem?
     private var fechando: DispatchWorkItem?
     private var porHover = false  // aberta pelo hover: fecha sozinha quando o mouse sai
@@ -3409,6 +3498,7 @@ final class Ilha {
     private var assinatura: AnyCancellable?
     private var observadores: [Any] = []
     private var monitores: [Any] = []
+    private var vigiaDock: Timer?
 
     /// Notch físico do MacBook quando existe; senão um notch virtual da altura EXATA da barra de menus desta tela
     /// (num monitor externo a barra pode ter 30 pt; um notch fixo de 32 vazava 2 px por cima das janelas).
@@ -3419,7 +3509,11 @@ final class Ilha {
         let barra = t.frame.maxY - t.visibleFrame.maxY  // 0 quando a barra se esconde sozinha
         return CGSize(width: 200, height: barra > 0 ? barra : max(NSApp.mainMenu?.menuBarHeight ?? 0, 24))
     }
-    static func medida(_ t: NSScreen, canto: Bool) -> CGSize { canto ? CGSize(width: botao, height: botao) : medida(t) }
+    static func medida(_ t: NSScreen, canto: Bool) -> CGSize {
+        guard canto else { return medida(t) }
+        let l = ladoBotao(t)
+        return CGSize(width: l, height: l)
+    }
 
     init(tela: NSScreen, modelo: Modelo, cfg: ConfigStore, canto: Bool = false) {
         self.tela = tela
@@ -3430,6 +3524,16 @@ final class Ilha {
         nv = canto ? BotaoView(tamanho: notch) : NotchView(tamanho: notch)
         if let b = nv as? BotaoView {
             estado.ancora = Ancora()
+            // a Dock mudou de tamanho (Ajustes › Mesa e Dock): o botão acompanha o ícone; montarIlhas refaz a ilha
+            // (e a fileira de ícones cresceu ou encolheu: o botão anda junto). Com a gaveta aberta, espera ela fechar.
+            vigiaDock = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+                guard let s = self, !s.estado.aberta, NSEvent.pressedMouseButtons == 0 else { return }
+                if Ilha.medida(s.tela, canto: true) != s.notch {
+                    NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+                } else if s.quadroBotao() != s.jNotch.frame {
+                    s.posicionar()
+                }
+            }
             b.comecou = { [weak self] in self?.mudar(false); self?.esconderLegenda() }
             b.soltou = { [weak self] in self?.guardarLugar() }
         }
@@ -3480,12 +3584,15 @@ final class Ilha {
     /// resolução), sempre dentro da tela; sem lugar guardado, no canto de baixo à direita, centrado na faixa da Dock
     /// (Dock embaixo) ou acima da borda (Dock escondida ou de lado; Dock à direita: à esquerda dela).
     func quadroBotao() -> NSRect {
-        let f = tela.frame, v = tela.visibleFrame, lado = Ilha.botao
+        let f = tela.frame, v = tela.visibleFrame, lado = notch.width
         let dock = v.minY - f.minY  // altura da faixa da Dock embaixo (0: escondida ou de lado)
         let direita = f.maxX - v.maxX  // Dock à direita
-        var dx: CGFloat = 12 + direita, dy: CGFloat = dock >= lado ? ((dock - lado) / 2).rounded() : 12
-        if let p = UserDefaults.standard.array(forKey: "botaoCanto") as? [Double], p.count == 2 { dx = p[0]; dy = p[1] }
-        let x = min(max(f.maxX - dx - lado, f.minX), f.maxX - lado), y = min(max(f.minY + dy, f.minY), f.maxY - lado)
+        // logo depois do último ícone da Dock (lixeira) quando a Acessibilidade diz onde ele fica; senão colado na borda
+        var dx: CGFloat = direita > 0 ? 12 + direita : 2, dy: CGFloat = dock >= lado ? ((dock - lado) / 2).rounded() : 12
+        var sobra: CGFloat = 0  // quanto a sombra pode passar da borda direita
+        if direita == 0, dock > 0, let b = Ilha.bordaDock(tela) { dx = max(f.maxX - (b - 2) - lado, -4); sobra = 4 }
+        if let p = UserDefaults.standard.array(forKey: "botaoCanto") as? [Double], p.count == 2 { dx = p[0]; dy = p[1]; sobra = 0 }
+        let x = min(max(f.maxX - dx - lado, f.minX), f.maxX - lado + sobra), y = min(max(f.minY + dy, f.minY), f.maxY - lado)
         return NSRect(x: x.rounded(), y: y.rounded(), width: lado, height: lado)
     }
 
@@ -3513,6 +3620,8 @@ final class Ilha {
     }
 
     func encerrar() {
+        vigiaDock?.invalidate()
+        vigiaDock = nil
         monitores.forEach(NSEvent.removeMonitor)
         observadores.forEach { NotificationCenter.default.removeObserver($0); NSWorkspace.shared.notificationCenter.removeObserver($0) }
         monitores = []

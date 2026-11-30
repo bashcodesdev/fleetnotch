@@ -850,5 +850,10 @@
   "Um anel por vez": "One ring at a time",
   "Barras": "Bars",
   "Barra: {0}": "Bar: {0}",
-  "O botão fica no canto de baixo, à direita da Dock. Com o mouse em cima, as barras aparecem grandes, com o nome e o %; o clique abre a gaveta. Arraste o botão pra onde quiser.": "The button sits in the bottom corner, right of the Dock. Hover over it and the bars show up large, with name and %; a click opens the drawer. Drag the button wherever you like."
+  "O botão fica no canto de baixo, à direita da Dock. Com o mouse em cima, as barras aparecem grandes, com o nome e o %; o clique abre a gaveta. Arraste o botão pra onde quiser.": "The button sits in the bottom corner, right of the Dock. Hover over it and the bars show up large, with name and %; a click opens the drawer. Drag the button wherever you like.",
+  "Semana": "Week",
+  "5 horas": "5 hours",
+  "{0}d": "{0}d",
+  "{0}h": "{0}h",
+  "O anel mostra quanto da janela já passou; renova em {0}": "The ring shows how much of the window has passed; renews in {0}"
 }

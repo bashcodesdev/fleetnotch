@@ -410,8 +410,10 @@ def conta(c, agora=None):
     if visto:
         L.append(t('visto há {0}', dur(int(agora - visto))))
     quando = time.localtime(reset)
+    seg = {'five_hour': 5 * 3600, 'seven_day': 7 * 86400}.get(k) or (int(k[:-3]) * 60 if k.endswith('min') and k[:-3].isdigit() else None)
     return dict(marca, pct=round(p), nivel=nv, card=L, janela=nome.get(k, k),
-                reset=f"{DIAS[quando.tm_wday]} {time.strftime('%H:%M', quando)}", limite=p >= 100)
+                reset=f"{DIAS[quando.tm_wday]} {time.strftime('%H:%M', quando)}", limite=p >= 100,
+                resetEm=int(reset), duracao=seg)  # o anelzinho do tempo da janela, no botão em barras
 
 
 SCFG = CFG.get('sincronizacao') or {}

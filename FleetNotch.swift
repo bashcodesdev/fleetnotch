@@ -195,6 +195,7 @@ struct Maquina: Decodable {
 struct Conta: Decodable {
     let id: String?; let rotulo: String; let pct: Int; let nivel: Int; let card: [String]; let janela: String?; let reset: String?; let limite: Bool?
     let ferramenta: String?; let app: String?; let semFonte: Bool?; let semLogin: Bool?
+    var resetEm: Int? = nil; var duracao: Int? = nil  // quando a janela renova (epoch) e quanto ela dura (s)
 }
 struct Estado: Decodable {
     let barra: String; let pico: String?; let atualizado: String?; let painel: String?
@@ -3093,6 +3094,18 @@ extension NotchView: Acionador {}
 /// nível, a fração do anel/barra, o ícone do app (contas de IA) e as linhas de descrição do tooltip grande das barras.
 struct LeituraBotao {
     let chave: String, nome: String, texto: String, cor: NSColor, fracao: CGFloat, icone: NSImage?, nivel: Int, detalhe: [String]
+    /// contas de IA: quanto da janela já passou (0…1), o nome dela e quanto falta ("Semana", "6d")
+    var tempo: (fracao: CGFloat, janela: String, falta: String)? = nil
+}
+
+/// O tempo da janela de uma conta de IA: quanto já passou e quanto falta pra renovar (nil sem reset conhecido).
+func tempoJanela(_ c: Conta, agora: Date = Date()) -> (fracao: CGFloat, janela: String, falta: String)? {
+    guard let fim = c.resetEm, let dur = c.duracao, dur > 0 else { return nil }
+    let resta = max(Double(fim) - agora.timeIntervalSince1970, 0)
+    let nome = c.janela == "semana" ? t("Semana") : c.janela == "5h" ? t("5 horas") : (c.janela ?? "")
+    let falta = resta >= 86400 ? t("{0}d", Int((resta / 86400).rounded())) : resta >= 3600 ? t("{0}h", Int((resta / 3600).rounded()))
+        : t("{0}min", max(Int((resta / 60).rounded()), 1))
+    return (CGFloat(min(max(1 - resta / Double(dur), 0), 1)), nome, falta)
 }
 private var iconesApp: [String: NSImage] = [:]
 func iconeApp(_ caminho: String) -> NSImage? {
@@ -3132,7 +3145,7 @@ func leiturasBotao(_ e: Estado, cfg: Config) -> [LeituraBotao] {
         let cor = c.nivel >= 1 ? NSColor(Paleta.estado(c.nivel)) : NSColor(Color(hex: base))
         r.append(LeituraBotao(chave: chave, nome: c.rotulo, texto: semDado ? "–" : "\(c.pct)%", cor: cor,
                               fracao: semDado ? 0 : CGFloat(min(max(c.pct, 0), 100)) / 100, icone: iconeApp(app), nivel: max(c.nivel, 0),
-                              detalhe: Array(c.card.prefix(2))))
+                              detalhe: Array(c.card.prefix(2)), tempo: semDado ? nil : tempoJanela(c)))
     }
     return r
 }
@@ -3569,8 +3582,20 @@ struct BarrasJanela: View {
                 if let i = l.icone { Image(nsImage: i).resizable().frame(width: 14, height: 14) }
                 Text(l.nome).font(.system(size: 11, weight: .semibold)).lineLimit(1)
             }
-            Text(l.detalhe.joined(separator: "\n")).font(.system(size: 10)).foregroundStyle(Paleta.secundario)
-                .multilineTextAlignment(.center).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+            if let tp = l.tempo {
+                // o anelzinho enche conforme a janela passa: dá pra comparar o uso (a barra) com o tempo (o anel)
+                HStack(spacing: 5) {
+                    ZStack {
+                        Circle().stroke(cor.opacity(0.22), lineWidth: 2.5)
+                        Circle().trim(from: 0, to: tp.fracao).stroke(cor.opacity(0.85), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                    }.frame(width: 13, height: 13)
+                    Text("\(tp.janela) · \(tp.falta)").font(.system(size: 10).monospacedDigit()).foregroundStyle(Paleta.secundario).lineLimit(1)
+                }.help(t("O anel mostra quanto da janela já passou; renova em {0}", tp.falta))
+            } else {
+                Text(l.detalhe.joined(separator: "\n")).font(.system(size: 10)).foregroundStyle(Paleta.secundario)
+                    .multilineTextAlignment(.center).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+            }
         }.frame(width: 84, alignment: .top)
     }
 }

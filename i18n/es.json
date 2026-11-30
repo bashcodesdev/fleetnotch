@@ -850,5 +850,10 @@
   "Um anel por vez": "Un anillo a la vez",
   "Barras": "Barras",
   "Barra: {0}": "Barra: {0}",
-  "O botão fica no canto de baixo, à direita da Dock. Com o mouse em cima, as barras aparecem grandes, com o nome e o %; o clique abre a gaveta. Arraste o botão pra onde quiser.": "El botón queda en la esquina inferior, a la derecha del Dock. Con el ratón encima, las barras aparecen grandes, con el nombre y el %; el clic abre el cajón. Arrastra el botón adonde quieras."
+  "O botão fica no canto de baixo, à direita da Dock. Com o mouse em cima, as barras aparecem grandes, com o nome e o %; o clique abre a gaveta. Arraste o botão pra onde quiser.": "El botón queda en la esquina inferior, a la derecha del Dock. Con el ratón encima, las barras aparecen grandes, con el nombre y el %; el clic abre el cajón. Arrastra el botón adonde quieras.",
+  "Semana": "Semana",
+  "5 horas": "5 horas",
+  "{0}d": "{0}d",
+  "{0}h": "{0}h",
+  "O anel mostra quanto da janela já passou; renova em {0}": "El anillo muestra cuánto de la ventana ya pasó; se renueva en {0}"
 }
